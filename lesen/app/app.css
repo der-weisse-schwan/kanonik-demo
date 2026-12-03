@@ -159,6 +159,30 @@ table.props td:first-child { width: 190px; color: var(--muted); font-family: var
 .ev:first-of-type { border-top: none; }
 .ev .cit { font-weight: 550; }
 .ev mark { background: var(--changed); color: inherit; padding: 0 1px; }
+/* Quellbelege (v65.211): Glossarstellen hervorgehoben, Begriff im Text unterstrichen, Sortierung, Gruppen je Kapitel */
+.ev mark.begriff { background: none; text-decoration: underline 2px var(--accent); text-underline-offset: 2px; padding: 0; }
+.ev.ev-glossar { border-left: 3px solid var(--accent); padding-left: 8px; background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.ev.ev-glossar mark.begriff { font-weight: 600; text-decoration-thickness: 3px; }
+.pill.type.glossar { border-color: var(--accent); color: var(--accent); }
+.ev-sortierung { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; }
+.ev-gruppe { margin: 4px 0; }
+.ev-gruppe > summary { font-weight: 550; cursor: pointer; padding: 4px 0; border-top: 1px solid var(--line); }
+.ev-gruppe > .ev { margin-left: 12px; }
+/* Dokumentauswahl (v65.211): eines, mehrere oder alle Dokumente */
+.docwahl { position: relative; }
+.docwahl > summary { list-style: none; cursor: pointer; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px;
+  background: var(--panel); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.docwahl > summary::-webkit-details-marker { display: none; }
+.docwahl > summary::after { content: " ▾"; color: var(--muted); }
+.docwahl.aktiv > summary { border-color: var(--accent); }
+.docwahl[open] > summary { border-color: var(--accent); }
+.docwahl-liste { position: absolute; z-index: 30; top: calc(100% + 2px); left: 0; min-width: 100%; max-width: 360px; max-height: 60vh;
+  overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .15); }
+.docwahl-kopf { padding-bottom: 4px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.docwahl-gruppe { border: none; margin: 0 0 4px; padding: 0; }
+.docwahl-gruppe > legend { font-weight: 550; padding: 2px 0; }
+.docwahl-dok { display: block; padding: 2px 0 2px 16px; white-space: nowrap; }
 .hist { border-top: 1px solid var(--line); padding: 8px 0; }
 .hist:first-of-type { border-top: none; }
 .hist .diff { font-size: 12.5px; margin: 4px 0 0; padding-left: 18px; }
@@ -690,3 +714,13 @@ button.imp-start { padding: 0 6px; min-height: 0; line-height: 1.4; font-size: 1
 .an-tab th:nth-child(4) { width: 16%; } .an-tab th:nth-child(5) { width: 20%; }
 .an-tab td { overflow-wrap: anywhere; }
 .gg-sync { margin-left: .8rem; white-space: nowrap; }
+
+/* Einfacher Modus (Einsteiger): Expertenwerkzeuge ausblenden */
+body.einfach .nur-alle, body.einfach details.card.leer, body.einfach #stats, body.einfach #app-version, body.einfach #sichten,
+body.einfach #basis-btn, body.einfach #win-pin, body.einfach #chat-btn, body.einfach #quellen-menu, body.einfach #adv,
+body.einfach #f-herkunft, body.einfach #f-doc, body.einfach #f-durchgang { display: none !important; }
+.modus-btn[aria-pressed="true"] { font-weight: 600; }
+.erste-schritte { max-width: 760px; margin: 24px auto; }
+.erste-schritte ol { display: grid; gap: 14px; margin: 14px 0; padding: 0; list-style: none; }
+.erste-schritte ol li { display: grid; gap: 4px; justify-items: start; }
+.pill.vorrang { border-color: var(--accent); color: var(--accent); }   /* Vorrang nach Rang (v65.216) */

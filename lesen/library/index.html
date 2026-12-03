@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="../../design/kern/kern-tokens.css">
 <link rel="stylesheet" href="../../design/design-kern.css">
 <script src="../../design/design.js"></script>
-</head>
+<link rel="canonical" href="https://kanonik.eu/lesen/library/index.html"><meta name="robots" content="noindex"></head>
 <body>
 <header class="topbar">
   <div class="brand" data-logo>
@@ -63,7 +63,7 @@
       <input id="pq" type="search" placeholder="Benennung oder ID eines Endknotens, Beleg …" aria-label="Suchbegriff (Vorschläge)" data-i18n-placeholder data-i18n-aria-label>
       <div class="filters">
         <select id="p-type" aria-label="Beziehungstyp" data-i18n-aria-label><option value="" data-i18n>alle Beziehungen</option></select>
-        <select id="p-doc" aria-label="Dokument" data-i18n-aria-label><option value="" data-i18n>alle Dokumente</option></select>
+        <details id="p-doc" class="docwahl"><summary title="Dokumente für die Suche wählen: eines, mehrere oder alle" data-i18n-title><span class="docwahl-text" data-i18n>alle Dokumente</span></summary><div class="docwahl-liste" role="group" aria-label="Dokumente" data-i18n-aria-label></div></details>
         <select id="p-status" aria-label="Status der Zuordnung" data-i18n-aria-label></select>
         <select id="p-method" aria-label="Verfahren" data-i18n-aria-label><option value="" data-i18n>alle Verfahren</option></select>
         <select id="p-herkunft" aria-label="Herkunft" data-i18n-aria-label title="Herkunft: wer die Aussage geliefert hat (Dokument, Sprachmodell, Regel, Fachexperte …)" data-i18n-title><option value="" data-i18n>alle Herkünfte</option></select>
@@ -117,8 +117,17 @@
       <div class="filters">
         <select id="f-type" aria-label="Knotentyp" data-i18n-aria-label><option value="" data-i18n>alle Typen</option></select>
         <select id="f-status" aria-label="Status" data-i18n-aria-label><option value="" data-i18n>alle Status</option></select>
-        <select id="f-doc" aria-label="Dokument" data-i18n-aria-label><option value="" data-i18n>alle Dokumente</option></select>
+        <details id="f-doc" class="docwahl"><summary title="Dokumente für die Suche wählen: eines, mehrere oder alle" data-i18n-title><span class="docwahl-text" data-i18n>alle Dokumente</span></summary><div class="docwahl-liste" role="group" aria-label="Dokumente" data-i18n-aria-label></div></details>
         <select id="f-herkunft" aria-label="Herkunft" data-i18n-aria-label title="Herkunft: wer die Aussage geliefert hat (Dokument, Sprachmodell, Regel, Fachexperte …)" data-i18n-title><option value="" data-i18n>alle Herkünfte</option></select>
+        <select id="f-durchgang" aria-label="Durchgang der Extraktion" data-i18n-aria-label title="Nur Knoten, die dieser Durchgang der Extraktion liefert (Ertrag je Durchgang in der Job-Steuerung)" data-i18n-title>
+          <option value="" data-i18n>alle Durchgänge</option>
+          <option value="A" data-i18n>A Begriffe und Rollen</option>
+          <option value="B" data-i18n>B Abläufe</option>
+          <option value="C" data-i18n>C Regeln</option>
+          <option value="D" data-i18n>D Anforderungen</option>
+          <option value="E" data-i18n>E Architektur</option>
+          <option value="F" data-i18n>F Domänenmodell</option>
+        </select>
       </div>
       <details id="adv" class="adv">
         <summary><span data-i18n>Erweiterte Suche (Eigenschaften)</span> <span id="adv-count" class="pill mini"></span></summary>

@@ -359,6 +359,7 @@ async function search(more = false, { keep = false } = {}) {
   const p = new URLSearchParams({ q, limit: String(state.searchLimit) });
   if (label) p.set("label", label);
   if (doc) p.set("doc", doc);
+  if ($("f-durchgang") && $("f-durchgang").value) p.set("durchgang", $("f-durchgang").value);
   if (status) p.set("status", status);
   if ($("f-herkunft").value) p.set("herkunft", $("f-herkunft").value);
   const fl = activeFilters();
@@ -722,7 +723,7 @@ function renderDetail() {
 
   // nur lesen
   const ro = n.readonly.filter((k) => !["curationRev"].includes(k));
-  parts.push(h("details", { class: "card", open: readOnlyNode }, h("summary", { text: readOnlyNode ? t("Eigenschaften ({n})", { n: ro.length }) : viewer ? t("Weitere Eigenschaften ({n})", { n: ro.length }) : t("Weitere Eigenschaften (nur lesen, {n})", { n: ro.length }) }),
+  parts.push(h("details", { class: readOnlyNode ? "card" : "card nur-alle", open: readOnlyNode }, h("summary", { text: readOnlyNode ? t("Eigenschaften ({n})", { n: ro.length }) : viewer ? t("Weitere Eigenschaften ({n})", { n: ro.length }) : t("Weitere Eigenschaften (nur lesen, {n})", { n: ro.length }) }),
     h("table", { class: "props" }, h("tbody", {}, ...ro.map((k) => h("tr", {}, h("td", { text: k }), h("td", { text: fmtVal(n.props[k]) })))))));
 
   // Regeln: Formen (SHACL, BPMN, ODRL) und Testfälle
@@ -748,30 +749,18 @@ function renderDetail() {
     ? h("div", { class: "small" }, doclingLink({ node: n.id }, t("Kapitel {c} im Dokument zeigen", { c: n.chapter }))) : null;
   if (state.display.groups.evidence !== false) parts.push(h("details", { class: "card", open: true }, h("summary", { text: t("Quellbelege ({n})", { n: n.evidence.length }) }),
     h("div", { class: "summary-aktionen small" },          // Links und Knöpfe nicht in summary (BITV: keine Bedienelemente darin)
+      n.evidence.length > 1 ? evidenceSortSelect(n) : null,
       n.evidence.length > 1 && evDocs ? h("span", { class: "ev-all" }, doclingLink({ node: n.id }, t("alle im Dokument zeigen"))) : null,
       n.evidence.length && !state.config.readonly ? h("span", { class: "ev-all" }, " · ", h("button", { type: "button", class: "link small danger",
         title: t("Alle Quellbelege dieses Knotens entfernen (z. B. Erwähnungen eines allgemeinen Wortes) – im Protokoll, auch nach dem nächsten Laden"),
         onclick: (ev) => { ev.preventDefault(); removeEvidence(n, n.evidence, true); } }, t("alle entfernen ({n})", { n: n.evidence.length }))) : null),
-    ...n.evidence.map((e) => {
-      const text = e.text || "";
-      const q = e.quote || "";
-      const i = q ? text.indexOf(q) : -1;
-      const body = i >= 0 ? [text.slice(0, i), h("mark", { text: q }), text.slice(i + q.length)] : [text];
-      return h("div", { class: "ev" },
-        h("div", {}, docBadge({ doc: e.doc }), " ", h("span", { class: "cit", text: e.citation || e.element_id }), " ",
-          h("span", { class: "pill type", text: e.type === "DERIVED_FROM" ? (e.verified ? t("Beleg geprüft") : t("Beleg")) : t("Erwähnung") + (e.via ? " · " + e.via : "") }),
-          hasDocling(e.doc) ? h("span", { class: "ev-doc" }, " ", doclingLink({ el: e.element_id, q: q, title: ttl(n) }, t("im Dokument zeigen"))) : null,
-          state.config.readonly ? null : basisButton({ art: "dokument", element: e.element_id, doc: e.doc, citation: e.citation, zitat: q || null }),
-          state.config.readonly ? null : h("button", { type: "button", class: "small link danger ev-remove", title: t("Diesen Quellbeleg entfernen (passt nicht)"),
-            onclick: () => removeEvidence(n, [e], false) }, t("entfernen"))),
-        h("div", { class: "small" }, ...body),
-        i < 0 && q ? h("div", { class: "small muted", text: t("Zitat: {q}", { q }) }) : null);
-    }), n.evidence.length ? null : h("div", { class: "muted", text: t("keine") }), chapterLink));
+    ...evidenceList(n), n.evidence.length ? null : h("div", { class: "muted", text: t("keine") }), chapterLink));
 
   // Historie
   const hc = state.histCache && state.histCache.id === n.id ? state.histCache.entries : null;   // letzter Stand sofort (v63.0.3)
-  parts.push(h("details", { class: "card", id: "history", open: true }, ...(hc ? histParts(hc) : [h("summary", { text: t("Änderungshistorie") }), loadingEl()])));
+  parts.push(h("details", { class: "card nur-alle", id: "history", open: true }, ...(hc ? histParts(hc) : [h("summary", { text: t("Änderungshistorie") }), loadingEl()])));
   root.replaceChildren(...parts);
+  for (const c of root.querySelectorAll("details.card > summary")) if (/\(0\)\s*$/.test(c.textContent)) c.parentElement.classList.add("leer");   // Einfach: leere Karten weg
   if (viewer) return;
   for (const k of Object.keys(n.editable)) updateField(k);
   if (!readOnlyNode) updateButtons();
@@ -783,6 +772,154 @@ function viewVal(v) {
   if (Array.isArray(v)) return v.length > 1 ? h("ul", { class: "plain" }, ...v.map((x) => h("li", {}, one(x)))) : one(v[0]);
   if (typeof v === "boolean") return v ? t("ja") : t("nein");
   return typeof v === "object" ? fmtVal(v) : one(v);
+}
+
+// ------------------------------------------------------------------ Dokumentauswahl (v65.211)
+// Knotensuche und Beziehungsvorschläge: eines, mehrere oder alle Dokumente. value = Kennungen mit Komma ("" = alle),
+// change wie bei einem select – die übrigen Stellen (Sprung aus der Dokumentübersicht, Filteranzeige) bleiben gleich.
+// Gruppiert nach Profil des Dokuments (z. B. alle Rechtsakte auf einmal).
+function docPicker(box) {
+  let sel = new Set();
+  const liste = box.querySelector(".docwahl-liste"), text = box.querySelector(".docwahl-text");
+  const name = (d) => `${d.short || d.id}${d.lang ? ` (${d.lang.toUpperCase()})` : ""}`;
+  const boxes = [];
+  const zeigen = () => {
+    for (const [cb, id] of boxes) cb.checked = sel.has(id);
+    for (const g of liste.querySelectorAll("input[data-gruppe]")) {
+      const ids = g.dataset.gruppe.split(","), n = ids.filter((i) => sel.has(i)).length;
+      g.checked = n === ids.length; g.indeterminate = n > 0 && n < ids.length;
+    }
+    const gew = docs().filter((d) => sel.has(d.id));
+    text.textContent = !gew.length ? t("alle Dokumente") : gew.length === 1 ? name(gew[0]) : t("{n} Dokumente", { n: gew.length });
+    box.title = gew.map((d) => d.title || d.id).join("\n");
+    box.classList.toggle("aktiv", gew.length > 0);
+  };
+  const melden = () => { zeigen(); box.dispatchEvent(new Event("change")); };
+  Object.defineProperty(box, "value", {
+    get: () => docs().filter((d) => sel.has(d.id)).map((d) => d.id).join(","),
+    set: (v) => { sel = new Set(String(v || "").split(",").filter(Boolean)); zeigen(); },
+  });
+  const gruppen = new Map();
+  for (const d of docs()) {
+    const k = d.profile || (d.virtual ? t("Schnittstelle") : t("Standardprofil"));
+    if (!gruppen.has(k)) gruppen.set(k, []);
+    gruppen.get(k).push(d);
+  }
+  const alle = h("button", { type: "button", class: "link small", onclick: () => { sel.clear(); melden(); } }, t("alle Dokumente"));
+  const teile = [h("div", { class: "docwahl-kopf" }, alle)];
+  for (const [k, ds] of gruppen) {
+    const zeilen = ds.map((d) => {
+      const cb = h("input", { type: "checkbox", value: d.id });
+      cb.addEventListener("change", () => { cb.checked ? sel.add(d.id) : sel.delete(d.id); melden(); });
+      boxes.push([cb, d.id]);
+      return h("label", { class: "docwahl-dok", title: d.title || d.id }, cb, " ", name(d));
+    });
+    if (gruppen.size > 1 && ds.length > 1) {
+      const g = h("input", { type: "checkbox", "data-gruppe": ds.map((d) => d.id).join(",") });
+      g.addEventListener("change", () => { for (const d of ds) g.checked ? sel.add(d.id) : sel.delete(d.id); melden(); });
+      teile.push(h("fieldset", { class: "docwahl-gruppe" }, h("legend", {}, h("label", {}, g, " ", k)), ...zeilen));
+    } else teile.push(h("fieldset", { class: "docwahl-gruppe" }, gruppen.size > 1 ? h("legend", { text: k }) : null, ...zeilen));
+  }
+  liste.replaceChildren(...teile);
+  document.addEventListener("click", (e) => { if (box.open && !box.contains(e.target)) box.open = false; });
+  box.addEventListener("keydown", (e) => { if (e.key === "Escape" && box.open) { box.open = false; box.querySelector("summary").focus(); } });
+  zeigen();
+}
+
+// ------------------------------------------------------------------ Quellbelege anzeigen (v65.211)
+// Glossarstellen (Glossar, Abkürzungsverzeichnis, Begriffsbestimmung) hervorgehoben und zuerst; Sortierung nach
+// Dokumentreihenfolge, Gliederungsebene oder gruppiert nach Kapitel (Auswahl im Browser gemerkt)
+const EV_GLOSSAR = { glossar: "Glossar", abkuerzungsverzeichnis: "Glossar", begriffsbestimmung: "Begriffsbestimmung" };
+const EV_SORT = () => [["dokument", t("Dokumentreihenfolge")], ["ebene", t("nach Gliederungsebene")], ["kapitel", t("nach Kapitel gruppiert")]];
+function evSortMode() { const m = storage("curator.evSort"); return EV_SORT().some(([k]) => k === m) ? m : "dokument"; }
+function evGlossar(e) {                                  // Anzeige: „Glossar“ bzw. „Begriffsbestimmung“, sonst null
+  const v = e.type === "MENTIONED_IN" ? EV_GLOSSAR[e.via] : null;
+  return v === "Begriffsbestimmung" ? t("Begriffsbestimmung") : v ? t("Glossar") : null;
+}
+function evSection(e) {                                   // Kapitelnummer: vom Abschnitt, sonst aus der Zitierung
+  if (e.section) return String(e.section);
+  const m = /(\d+(?:\.\d+)*)/.exec(e.citation || "");
+  return m ? m[1] : "";
+}
+function evLevel(e) { const s = evSection(e); return e.level || (s ? s.split(".").length : 99); }
+function cmpSection(a, b) {                               // 2.10 nach 2.9
+  const x = a ? a.split(".").map(Number) : [], y = b ? b.split(".").map(Number) : [];
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    if (x[i] === undefined) return -1;
+    if (y[i] === undefined) return 1;
+    if (x[i] !== y[i]) return x[i] - y[i];
+  }
+  return 0;
+}
+function cmpDocOrder(a, b) {
+  const ds = docs().map((d) => d.id), da = ds.indexOf(a.doc), db = ds.indexOf(b.doc);
+  return (da < 0 ? 999 : da) - (db < 0 ? 999 : db) || cmpSection(evSection(a), evSection(b))
+    || (a.order ?? 1e9) - (b.order ?? 1e9) || String(a.element_id).localeCompare(String(b.element_id));
+}
+function sortEvidence(list, mode) {
+  const g = (e) => (evGlossar(e) ? 0 : 1);
+  return [...list].sort((a, b) => g(a) - g(b) || (mode === "ebene" ? evLevel(a) - evLevel(b) : 0) || cmpDocOrder(a, b));
+}
+function evidenceSortSelect(n) {
+  const sel = h("select", { class: "small ev-sort", "aria-label": t("Quellbelege sortieren"), title: t("Glossarstellen stehen immer oben") },
+    ...EV_SORT().map(([k, txt]) => h("option", { value: k, text: txt, selected: k === evSortMode() })));
+  sel.addEventListener("change", () => {
+    storage("curator.evSort", sel.value);
+    const box = sel.closest("details");
+    for (const x of box.querySelectorAll(":scope > .ev, :scope > .ev-gruppe")) x.remove();
+    box.querySelector(".summary-aktionen").after(...evidenceList(n));
+  });
+  return h("label", { class: "ev-sortierung" }, t("Sortierung") + " ", sel);
+}
+function termPattern(n) {                                 // Benennung, Synonyme, Abkürzungen des Knotens im Belegtext
+  const p = n.props || {};
+  const keys = new Set([ttl(n), p.prefLabel, p.label, p.name, ...(p.altLabels || []), ...(p.abbreviations || []), p.abbreviation]
+    .filter((x) => typeof x === "string" && (x.trim().length >= 3 || /^[A-ZÄÖÜ0-9]{2,}$/.test(x.trim()))).map((x) => x.trim()));
+  if (!keys.size) return null;
+  const alt = [...keys].sort((a, b) => b.length - a.length).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  return new RegExp(`(?<![\\p{L}\\p{N}])(${alt.join("|")})(?![\\p{L}\\p{N}])`, "giu");
+}
+function markTerms(text, rx) {
+  if (!rx || !text) return [text];
+  const out = []; let last = 0;
+  for (const m of text.matchAll(rx)) {
+    if (m.index > last) out.push(text.slice(last, m.index));
+    out.push(h("mark", { class: "begriff", text: m[0] }));
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+function evidenceItem(n, e, rx) {
+  const text = e.text || "";
+  const q = e.quote || "";
+  const i = q ? text.indexOf(q) : -1;
+  const gl = evGlossar(e);
+  const body = i >= 0 ? [...markTerms(text.slice(0, i), rx), h("mark", { text: q }), ...markTerms(text.slice(i + q.length), rx)] : markTerms(text, rx);
+  return h("div", { class: "ev" + (gl ? " ev-glossar" : "") },
+    h("div", {}, docBadge({ doc: e.doc }), " ", h("span", { class: "cit", text: e.citation || e.element_id }), " ",
+      h("span", { class: "pill type" + (gl ? " glossar" : ""), text: gl || (e.type === "DERIVED_FROM" ? (e.verified ? t("Beleg geprüft") : t("Beleg")) : t("Erwähnung") + (e.via ? " · " + e.via : "")) }),
+      hasDocling(e.doc) ? h("span", { class: "ev-doc" }, " ", doclingLink({ el: e.element_id, q: q, title: ttl(n) }, t("im Dokument zeigen"))) : null,
+      state.config.readonly ? null : basisButton({ art: "dokument", element: e.element_id, doc: e.doc, citation: e.citation, zitat: q || null }),
+      state.config.readonly ? null : h("button", { type: "button", class: "small link danger ev-remove", title: t("Diesen Quellbeleg entfernen (passt nicht)"),
+        onclick: () => removeEvidence(n, [e], false) }, t("entfernen"))),
+    h("div", { class: "small" }, ...body),
+    i < 0 && q ? h("div", { class: "small muted", text: t("Zitat: {q}", { q }) }) : null);
+}
+function evidenceList(n) {
+  const mode = evSortMode(), rx = termPattern(n);
+  const list = sortEvidence(n.evidence || [], mode);
+  if (mode !== "kapitel") return list.map((e) => evidenceItem(n, e, rx));
+  const groups = new Map();                                // Glossar zuerst, dann je Dokument und Kapitel
+  for (const e of list) {
+    const gl = evGlossar(e);
+    const key = gl ? "\u0000" + gl : `${e.doc || ""}\u0001${evSection(e)}`;
+    if (!groups.has(key)) groups.set(key, { title: gl || [docs().length > 1 && e.doc ? (docs().find((d) => d.id === e.doc) || {}).short || e.doc : null,
+      evSection(e) ? t("Kapitel {c}", { c: evSection(e) }) : t("ohne Kapitel"), e.section_title || null].filter(Boolean).join(" · "), items: [] });
+    groups.get(key).items.push(e);
+  }
+  return [...groups.values()].map((g) => h("details", { class: "ev-gruppe", open: true },
+    h("summary", { text: `${g.title} (${g.items.length})` }), ...g.items.map((e) => evidenceItem(n, e, rx))));
 }
 
 // ------------------------------------------------------------------ Quellbelege entfernen (Protokoll kind „evidence“)
@@ -990,7 +1127,7 @@ function elementsCard(n) {
     h("div", { class: "el-bar" }, btnReset)) : null;
   q.addEventListener("input", render);
   const all = (v) => { for (const r of shown()) sel.set(key(r), v); render(); };
-  const card = h("details", { class: "card el-card", open: true, "data-maske": "datenelemente" },
+  const card = h("details", { class: "card el-card nur-alle", open: true, "data-maske": "datenelemente" },
     h("summary", { text: t("Datenelemente zuordnen ({n} offen)", { n: rels.length }) }),
     !rels.length ? h("div", { class: "muted", text: t("keine offenen Vorschläge") }) : null,
     h("div", { class: "small muted", text: t("Vorschläge aus der Schnittstelle für „{b}“ – mit Kontext: in welcher Nachricht, unter welchem Pfad bzw. in welcher Gruppe das Element vorkommt. Auswählen, dann alle auf einmal entscheiden; die Grundlage aus der Ablage geht mit.", { b: ttl(n) })
@@ -1096,7 +1233,17 @@ function docBadge(x, mini = true) {
   if (!d && !x.lang) return null;
   const lang = (x.lang || (d && d.lang) || "").toUpperCase();
   return h("span", { class: `pill doc${mini ? " mini" : ""} doc-${(x.lang || (d && d.lang) || "x")}`,
-    title: d ? `${d.title} (${d.id})` : null, text: [lang, d ? d.short : null].filter(Boolean).join(" · ") });
+    title: d ? `${d.title} (${d.id})` + (d.rang !== undefined && d.rang !== null ? ` · ${t("Rang {r}", { r: d.rang })}` : "") : null,
+    text: [lang, d ? d.short : null].filter(Boolean).join(" · ") });
+}
+// Vorrang bei Vorschlägen zwischen Dokumenten (v65.216, Reihenfolge nach Rang): sichtbar, entschieden wird von Hand
+function vorrangPill(it) {
+  const a = docInfo(it.start && it.start.doc), b = docInfo(it.end && it.end.doc);
+  if (!a || !b || a.id === b.id || a.rang === undefined || b.rang === undefined || a.rang === null || b.rang === null || a.rang === b.rang) return null;
+  const [v, w] = a.rang < b.rang ? [a, b] : [b, a];
+  return h("span", { class: "pill vorrang", text: t("Vorrang: {v}", { v: v.short || v.id }),
+    title: t("{v} (Rang {r}) hat Vorrang vor {w} (Rang {s}): bei abweichenden Definitionen gilt {v} als maßgeblich. Entschieden wird trotzdem hier – bestätigen, ablehnen oder umtypisieren.",
+      { v: v.short || v.id, r: v.rang, w: w.short || w.id, s: w.rang }) });
 }
 // Fenster zum Vergleichen: ein benanntes Fenster, das bei jedem „↗“ wiederverwendet wird (rechte Bildschirmhälfte)
 const COMPARE_WIN = "kanonik-curator-vergleich";
@@ -1554,7 +1701,7 @@ function linkForm(n) {
     if (!hits.length) list.replaceChildren(h("li", { class: "muted small", text: t("keine Treffer") }));
   };
   inp.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(run, 250); });
-  return h("div", { class: "rel-group link-form" }, h("h3", { text: t("Verknüpfung hinzufügen") }),
+  return h("div", { class: "rel-group link-form nur-alle" }, h("h3", { text: t("Verknüpfung hinzufügen") }),
     h("div", { class: "link-row" }, sel, inp), otherLabel, list, hint,
     linkTypes().CLOSE_MATCH ? h("div", { class: "muted small", text: t("Nahe Entsprechung: Bedeutung nicht ganz gleich (z. B. enger, national) – die Knoten bleiben getrennt.") }) : null);
 }
@@ -1712,7 +1859,7 @@ function srcCard(v) {
     h("div", {}, t("PDF-Fassung"), " ", inp("pdf_url", "https://…", "28em")),
     h("div", {}, t("Kennung"), " ", inp("id", "z. B. eu_uzk_de"), " ", t("Sprache"), " ", inp("sprache", "de", "4em"), " ",
       t("Profil"), " ", inp("profil", "", "9em"), " ", t("Fassung"), " ", inp("version", "", "6em")),
-    h("div", {}, t("Lokale PDF (statt Download)"), " ", inp("pfad", "quellen/…pdf", "20em")),
+    h("div", {}, t("Lokale Datei: PDF, HTML oder Markdown (statt Download)"), " ", inp("pfad", "quellen/…pdf | .html | .md", "20em")),
     h("div", { class: "el-bar" }, h("button", { type: "button", class: "small", onclick: () => {
       const felder = {};
       form.querySelectorAll("input[data-k]").forEach((i) => { felder[i.dataset.k] = i.value.trim(); });
@@ -1776,7 +1923,7 @@ function srcAddCard() {
   const n = srcItems("aufnehmen").length, ro = state.config.readonly;
   const umw = h("input", { type: "checkbox", checked: true });
   const card = h("div", { class: "card" }, h("h2", { text: t("Markierte aufnehmen") }),
-    h("div", { class: "small", text: t("Lädt jede Quelle mit „aufnehmen“ von genau der eingetragenen Adresse (PDF-Fassung bevorzugt), legt sie unter input/quellen/ ab, trägt sie in input/inputs.json ein und wandelt sie mit Docling um. Webseiten werden nur gemeldet.") }),
+    h("div", { class: "small", text: t("Lädt jede Quelle mit „aufnehmen“ von genau der eingetragenen Adresse (PDF-Fassung bevorzugt), legt sie unter input/quellen/ ab, trägt sie in input/inputs.json ein und wandelt sie um: PDF mit Docling, Webseiten (HTML) und Markdown ohne Docling, Rechtsakte von EUR-Lex mit einem Abschnitt je Artikel.") }),
     ro ? null : h("div", { class: "el-bar" }, h("label", { class: "small" }, umw, " ", t("mit Docling umwandeln")),
       h("button", { type: "button", class: "small", disabled: !n, onclick: () => srcRun("api/quellen/aufnehmen", { trocken: true }, card) }, t("Vorschau")),
       h("button", { type: "button", class: "small primary", disabled: !n, onclick: () => srcRun("api/quellen/aufnehmen", { trocken: false, umwandeln: umw.checked }, card,
@@ -1897,13 +2044,13 @@ async function loadGaps() {
   state.abdeckung = null;                                // Abdeckung neu berechnen
   state.baum = null;                                     // Lückenbaum neu aufbauen
   state.annahmen = null;                                 // Annahmen neu lesen
-  renderGaps(state.gapCat || "oben");
+  renderGaps(state.gapCat || (state.einfach && gapCount("neu") ? "neu" : "oben"));
 }
 function renderGapList() {
   const g = state.gap;
   $("result-info").textContent = t("{n} Lücken · Stand {s}", { n: g.luecken.length, s: g.stand || "–" });
   $("results").setAttribute("role", "listbox");
-  $("results").replaceChildren(...GAP_CATS().map(([k, title, hint]) => h("li", {
+  $("results").replaceChildren(...GAP_CATS().filter(([k]) => !state.einfach || EINFACH_LUECKEN.includes(k)).map(([k, title, hint]) => h("li", {
     role: "option", tabindex: "0", "aria-selected": String(k === state.gapCat), title: hint,
     onclick: () => zuAnsicht("gap", k), onkeydown: (e) => { if (e.key === "Enter") zuAnsicht("gap", k); },
   }, h("div", { class: "r-title", text: title }), h("div", { class: "r-meta" },
@@ -4269,7 +4416,7 @@ function renderProposals() {
       it.conflict ? h("span", { class: "pill conflict", title: CONFLICT_HINT(), text: t("Widerspruch") }) : null,
       it.same_name ? h("span", { class: "pill same", title: t("Beide Knoten haben eine gleiche Benennung (auch Synonym oder englisch)"), text: t("gleiche Benennung") }) : null,
       it.weak ? h("span", { class: "pill weak", title: t("Nur Embedding bzw. Abkürzung ohne weiteren Beleg"), text: t("schwach") }) : null,
-      ontoPill(it.onto), agentPill(it.agent),
+      vorrangPill(it), ontoPill(it.onto), agentPill(it.agent),
       it.score !== null && it.score !== undefined ? h("span", { class: "muted small", text: `Score ${Number(it.score).toFixed(2)}` }) : null,
       it.method ? h("span", { class: "muted small", title: [methodInfo(it.method).hint, it.method].filter(Boolean).join(" · "),
         text: methodInfo(it.method).title }) : null,
@@ -4469,7 +4616,7 @@ function reiterStand() {
 }
 function applyReiter() {
   const st = reiterStand(), leiste = $("tab-nodes").parentElement, da = state.reiterVerfuegbar || new Set(REITER);
-  for (const r of st.reihenfolge) { const b = $(`tab-${r}`); if (!b) continue; leiste.append(b); b.hidden = !da.has(r) || st.versteckt.includes(r); }
+  for (const r of st.reihenfolge) { const b = $(`tab-${r}`); if (!b) continue; leiste.append(b); b.hidden = !da.has(r) || st.versteckt.includes(r) || (state.einfach && !EINFACH_REITER.includes(r)); }
   if (![...da].some((r) => !$(`tab-${r}`).hidden)) { const r = st.reihenfolge.find((x) => da.has(x)); if (r) $(`tab-${r}`).hidden = false; }
 }
 function saveReiter(st) {
@@ -4481,8 +4628,65 @@ function startReiter() {
   // Reiter beim Start: der eingestellte, sonst der erste sichtbare (wenn „Knoten“ versteckt ist)
   const st = reiterStand(), da = state.reiterVerfuegbar || new Set(REITER);
   const sichtbar = st.reihenfolge.filter((r) => da.has(r) && !st.versteckt.includes(r));
+  if (state.einfach && da.has("gap")) return "gap";
   if (da.has(st.start) && st.start !== "nodes") return st.start;
   return sichtbar.includes("nodes") || !sichtbar.length ? null : sichtbar[0];
+}
+// ------------------------------------------------------------------ Einfacher Modus für Einsteiger
+// Weniger auf einmal: Reiter Lücken und Knoten, wenige Kategorien der Lücken, keine Sammel- und Expertenfunktionen
+// (Grundlage, Festhalten, Chat, Quellen, Sichten, Kennzahlen), leere Karten am Knoten ausgeblendet, „Erste Schritte“.
+// Umschalten oben („Einfach“ / „Alle Funktionen“), gemerkt je Browser (curator.modus); Voreinstellung
+// curation_config.json „einfach_start“ (Demo: demo.yaml lesen.einfach).
+const EINFACH_REITER = ["gap", "nodes"];
+const EINFACH_LUECKEN = ["steckbrief", "neu", "oben", "suche", "bestaetigt", "falsch", "offen"];
+function initEinfach() {
+  const m = storage("curator.modus");
+  state.einfach = m ? m === "einfach" : !!state.config.einfach_start;
+  const b = h("button", { type: "button", id: "modus-btn", class: "small modus-btn" });
+  b.addEventListener("click", () => {
+    state.einfach = !state.einfach;
+    storage("curator.modus", state.einfach ? "einfach" : "alle");
+    applyEinfach();
+    if (state.einfach && !EINFACH_REITER.includes(state.tab)) zuAnsicht("gap");
+    else if (state.tab === "gap") renderGapList();
+  });
+  $("display").before(b);
+  applyEinfach();
+}
+function applyEinfach() {
+  document.body.classList.toggle("einfach", !!state.einfach);
+  const b = $("modus-btn");
+  if (b) {
+    b.textContent = state.einfach ? t("Alle Funktionen") : t("Einfach");
+    b.title = state.einfach ? t("Alle Reiter, Kategorien und Werkzeuge zeigen (für erfahrene Kuratoren)")
+      : t("Einfacher Modus für den Einstieg: nur Lücken und Knoten, wenige Kategorien, Erste Schritte");
+    b.setAttribute("aria-pressed", String(!!state.einfach));
+  }
+  $("user").placeholder = state.einfach ? t("Ihr Name (fürs Protokoll)") : t("Name");
+  applyReiter();
+  if (!state.node && $("detail").querySelector(".empty, .erste-schritte")) $("detail").replaceChildren(state.einfach ? ersteSchritte() : leerAnsicht());
+  if (state.display) renderDisplay();
+}
+function leerAnsicht() {
+  return h("div", { class: "empty" }, h("h2", { text: t("Knoten auswählen") }),
+    h("p", {}, t("Links suchen und einen Treffer anklicken. Bearbeitbar sind nur die Felder, die in curation_config.json freigegeben sind.")),
+    h("p", { class: "muted", text: t("Strg+S speichert.") }));
+}
+function ersteSchritte() {
+  const ro = state.config.readonly;
+  const schritt = (n, titel, text, knopf) => h("li", {}, h("strong", { text: `${n}. ${titel}` }), h("div", { text }), knopf || null);
+  return h("div", { class: "erste-schritte card" },
+    h("h2", { text: t("Erste Schritte") }),
+    h("p", { text: t("Kanonik vergleicht das Fachkonzept mit Prozessmodellen und Code. Wo sie nicht zusammenpassen, entsteht eine Lücke – mit Beleg: der Stelle im Dokument, dem Element im Modell, der Zeile im Code.") }),
+    h("ol", { class: "plain" },
+      ro ? null : schritt(1, t("Namen eintragen"), t("Oben rechts unter „Bearbeiter“ – Ihre Entscheidungen stehen damit im Protokoll."),
+        h("button", { type: "button", class: "small", onclick: () => $("user").focus() }, t("zum Namensfeld"))),
+      schritt(ro ? 1 : 2, t("Lücken öffnen"), ro ? t("Im Reiter Lücken unter „Von oben“: Kapitel für Kapitel, was fehlt oder abweicht.")
+        : t("Im Reiter Lücken unter „Neu“: eine Lücke nach der anderen."),
+        h("button", { type: "button", class: "small primary", onclick: () => zuAnsicht("gap", !ro && gapCount && state.gap && gapCount("neu") ? "neu" : "oben") }, t("Lücken zeigen"))),
+      schritt(ro ? 2 : 3, ro ? t("Belege ansehen") : t("Prüfen und entscheiden"), ro ? t("Ein Klick auf eine Anforderung öffnet die Stelle im Fachkonzept, „Codestellen“ zeigen den Code.")
+        : t("Beleg ansehen, dann „bestätigen“ (echte Lücke) oder „Fehlalarm“ – am besten mit einem Satz Begründung."))),
+    h("p", { class: "muted small", text: t("Begriffe und andere Knoten finden Sie im Reiter Knoten. Alle Werkzeuge: oben „Alle Funktionen“.") }));
 }
 function reiterTitel(r) { const b = $(`tab-${r}`); return b ? b.textContent.trim() : r; }
 function reiterAbschnitt() {
@@ -4749,6 +4953,7 @@ async function init() {
   if (state.config.rules_page && $("rules-link")) $("rules-link").hidden = false;
   initSichten();
   initReiter();
+  initEinfach();
   loadDisplay();
   renderDisplay();
   $("f-herkunft").addEventListener("change", search);
@@ -4758,7 +4963,7 @@ async function init() {
   if (ro.length) $("f-type").append(h("optgroup", { label: t("Schnittstelle und BPMN (nur lesen)") },
     ...ro.map((l) => h("option", { value: l, text: t("{label} (nur lesen)", { label: l }) }))));
   for (const s of state.config.status_values || []) $("f-status").append(h("option", { value: s, text: STATUS_DE[s] || s }));
-  for (const d of docs()) for (const id of ["f-doc", "p-doc"]) $(id).append(h("option", { value: d.id, text: `${d.short || d.id} (${(d.lang || "").toUpperCase()})`, title: d.title }));
+  for (const id of ["f-doc", "p-doc"]) docPicker($(id));
   if (docs().length < 2) { $("f-doc").hidden = true; $("p-doc").hidden = true; }
   for (const [k, a] of Object.entries(state.config.herkunft || {}))
     for (const id of ["f-herkunft", "p-herkunft"]) $(id).append(h("option", { value: k, text: herkunftTitle(k), title: L(a.hint || "") }));
@@ -4776,6 +4981,7 @@ async function init() {
   renderAdv();
   $("f-status").addEventListener("change", search);
   $("f-doc").addEventListener("change", search);
+  $("f-durchgang").addEventListener("change", search);
   $("search-form").addEventListener("submit", (e) => { e.preventDefault(); search(); });
   for (const [k, v] of Object.entries(PROP_STATUS)) $("p-status").append(h("option", { value: k, text: v }));
   $("pq").addEventListener("input", scheduleProposals);
@@ -4835,7 +5041,10 @@ async function init() {
   const restore = !hs || nav.type === "reload" || nav.type === "back_forward";
   const lastTab = restore ? storage("curator.tab") : null;
   const erster = startReiter();                        // eingestellter Start-Reiter (z. B. Demo: Lücken)
-  if ((lastTab === "props" || lastTab === "review" || lastTab === "meta" || lastTab === "onto") && !$(`tab-${lastTab}`).hidden) setTab(lastTab);
+  // Neuladen bzw. Zurück: zuletzt gewählten Reiter wiederherstellen – auch Lücken, Entscheidungen, Quellen (vorher landete
+  // ein Neuladen im Reiter Lücken bei „Knoten“ bzw. im einfachen Modus bei „Erste Schritte“; Befund ui_aufwand.py)
+  if (["props", "review", "meta", "onto", "gap", "dec", "src"].includes(lastTab) && $(`tab-${lastTab}`) && !$(`tab-${lastTab}`).hidden
+      && !ansichtAusHash()) setTab(lastTab);
   else if (hs) storage("curator.tab", "nodes");
   else if (erster && !ansichtAusHash() && !new URLSearchParams(location.search).get("tab") && !(lastTab && lastTab !== "nodes" && !$(`tab-${lastTab}`).hidden)) zuAnsicht(erster, null, false);
   if (hs) openNode(hs.id, { push: false, label: hs.label });

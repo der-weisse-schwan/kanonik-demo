@@ -1043,7 +1043,6 @@
   va:origin "graph" ;
   va:status "extracted" ;
   archimate:documentation "Möglicher Abschluss der Zahlung"@de ;
-  va:alias "PaymentFailedEvent"@de ;
   va:domain <urn:kanonik:flowing-retail:am:domain:d-auftrag> ;
   va:domain <urn:kanonik:flowing-retail:am:domain:d-zahlung> .
 

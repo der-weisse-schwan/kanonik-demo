@@ -482,7 +482,6 @@
   va:status "extracted" ;
   archimate:documentation "Platz im Saal, bezeichnet durch Reihe (Buchstabe) und Nummer, z. B. „A1“."@de ;
   va:alias "Seat"@de ;
-  va:alias "Platz"@de ;
   va:domain <urn:kanonik:cinema:am:domain:d-reservierung> .
 
 <urn:kanonik:cinema:concept:sitzplatz-verkauft> a archimate:BusinessObject ;

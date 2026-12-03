@@ -324,7 +324,8 @@
       if (BELEG.includes(r.type) && G.elemente[other]) {
         const el = G.elemente[other];
         ev.push({ type: r.type, quote: ab(r.props.quote), verified: ab(r.props.verified), via: ab(r.props.via || r.props.source),
-          element_id: other, citation: ab(el.citation), text: (el.text || "").slice(0, 1200), doc: ab(el.doc), i: r.i });
+          element_id: other, citation: ab(el.citation), text: (el.text || "").slice(0, 1200), doc: ab(el.doc), i: r.i,
+          ...Object.fromEntries(["section", "level", "section_title", "order"].filter((k) => el[k] != null).map((k) => [k, el[k]])) });
         continue;
       }
       rels.push({ r, other, outgoing: r.start === id });
@@ -405,8 +406,11 @@
     const q = g("q").trim(), ql = q.toLowerCase(), label = g("label"), status = g("status"), doc = g("doc"), lang = g("lang");
     const limit = Math.min(Number(g("limit") || 50), 2000);
     if (g("scope") === "link" && !q) return [];
+    const DG = { A: ["Concept", "Role"], B: ["Process", "Topic", "Activity", "Event"], C: ["Rule"], D: ["Requirement"],
+      E: ["ArchiMateElement"], F: ["DomainElement"] }[g("durchgang")];         // wie kanonik.curation.DURCHGANG_LABELS
     const treffer = suchindex().filter((r) => (!label || r.labels.includes(label)) && (!status || r.status === status)
-      && (!doc || r.doc === doc) && (!lang || r.lang === lang) && (!ql || r.hay.some((h) => h.includes(ql))));
+      && (!DG || DG.some((l) => r.labels.includes(l)))
+      && (!doc || doc.split(",").includes(r.doc)) && (!lang || r.lang === lang) && (!ql || r.hay.some((h) => h.includes(ql))));
     const key = (r) => (q ? [stufe(r, q), r.typ, r.def, r.title.length, r.tl] : [0, r.typ, r.tl]);
     const ks = new Map(treffer.map((r) => [r, key(r)]));
     treffer.sort((a, b) => vergleich(ks.get(a), ks.get(b)));
