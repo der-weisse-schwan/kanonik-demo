@@ -965,6 +965,7 @@ function elementsCard(n) {
       + (openForm ? " · " + t("Feldgruppe „{g}“ zählt hier nicht mit (eigener Begriff in Arbeit)", { g: openForm }) : "");
     btnOk.textContent = t("Ausgewählte bestätigen ({n})", { n: c }); btnNo.textContent = t("Ausgewählte ablehnen ({n})", { n: c });
     btnOk.disabled = btnNo.disabled = !c;
+    { btnMove.textContent = t("Ausgewählte anderem Begriff zuordnen ({n}) …", { n: c }); btnMove.disabled = !c; if (!moveBox.hidden) mUpd(); }
     count.textContent = t("{s} von {n} angezeigt, {c} ausgewählt", { s: shown().length, n: rels.length, c });
   };
   const row = (r, S = sel, after = upd) => {
@@ -1082,6 +1083,64 @@ function elementsCard(n) {
     openNode(n.id, { force: true, label: n.type ? null : n.label });
   };
   btnOk.addEventListener("click", () => bulk("confirm")); btnNo.addEventListener("click", () => bulk("reject"));
+  // v65.245: Ausgewählte einem anderen Begriff zuordnen – vorhandener Begriff (Suche) oder neuer Begriff; auch wenn die
+  // Elemente keine Feldgruppe haben (dort fehlte „Eigenen Begriff anlegen“, eine Sammelzuordnung gab es nicht)
+  let moveTarget = null, moveTimer = null;
+  const btnMove = h("button", { type: "button", class: "small" });
+  const mq = h("input", { type: "search", placeholder: t("vorhandenen Begriff suchen …"), "aria-label": t("Zielbegriff suchen") });
+  const mhits = h("ul", { class: "plain small el-move-hits" });
+  const mchosen = h("div", { class: "small" });
+  const mde = h("input", { type: "text", "aria-label": t("Benennung") });
+  const men = h("input", { type: "text", "aria-label": t("Benennung englisch"), lang: "en" });
+  const mbro = h("input", { type: "checkbox", checked: n.label === "Concept" });
+  const mGo = h("button", { type: "button", class: "small primary" });
+  const mHint = h("span", { class: "muted small", role: "status" });
+  const moveBox = h("div", { class: "el-form el-move", hidden: true });
+  const mUpd = () => {
+    const c = chosen().length, neu = mde.value.trim();
+    mchosen.replaceChildren(...(moveTarget ? [t("Ziel: "), h("strong", { text: moveTarget.title }), " ",
+      h("button", { type: "button", class: "link small", onclick: () => { moveTarget = null; mUpd(); } }, t("anderes Ziel"))] : []));
+    mGo.textContent = moveTarget ? tp(c, "1 Element „{b}“ zuordnen", "{n} Elemente „{b}“ zuordnen", { b: moveTarget.title })
+      : tp(c, "Begriff anlegen und 1 Element zuordnen", "Begriff anlegen und {n} Elemente zuordnen");
+    mGo.disabled = !c || (!moveTarget && !neu);
+    mHint.textContent = !c ? t("Bitte mindestens ein Element anhaken.") : !moveTarget && !neu ? t("Bitte einen Begriff wählen oder eine Benennung angeben.") : "";
+  };
+  const msearch = () => {
+    clearTimeout(moveTimer);
+    const qv = mq.value.trim();
+    if (qv.length < 2) { mhits.replaceChildren(); return; }
+    moveTimer = setTimeout(() => api(`api/search?${new URLSearchParams({ q: qv, label: "Concept", limit: "10" })}`).then((hits) => {
+      mhits.replaceChildren(...(hits || []).filter((x) => x.id !== n.id).map((x) => h("li", {},
+        h("button", { type: "button", class: "link", onclick: () => { moveTarget = { id: x.id, title: x.title || x.id }; mhits.replaceChildren(); mq.value = ""; mUpd(); } },
+          x.title || x.id), h("span", { class: "muted small", text: ` ${x.id}` }))));
+    }).catch(() => {}), 250);
+  };
+  mq.addEventListener("input", msearch);
+  mde.addEventListener("input", mUpd);
+  const moveGo = async () => {
+    const user = $("user").value.trim();
+    if (!user) { toast(t("Bitte oben einen Bearbeiternamen eintragen."), true); $("user").focus(); return; }
+    const rs = chosen();
+    if (!rs.length || (!moveTarget && !mde.value.trim())) { mUpd(); return; }
+    let res;
+    try { res = await api("api/concept/create", { method: "POST", body: JSON.stringify({
+      ...(moveTarget ? { target: moveTarget.id } : { label: mde.value.trim(), label_en: men.value.trim() || null, broader: mbro.checked ? n.id : null }),
+      user, items: rs.map((r) => ({ start: r.curate.start, type: r.curate.type, end: r.curate.end, start_label: r.curate.start_label || null })),
+      comment: ($("comment") || {}).value || t("Sammelzuordnung Datenelemente von „{a}“ nach „{b}“", { a: ttl(n), b: moveTarget ? moveTarget.title : mde.value.trim() }) }) }); }
+    catch (e) { toast(e.message, true); return; }
+    toast((moveTarget ? "" : (res.created ? t("Begriff „{b}“ angelegt", { b: mde.value.trim() }) : t("Begriff „{b}“ gab es schon", { b: mde.value.trim() })) + " · ")
+      + t("{d} Datenelemente umgehängt", { d: res.moved })
+      + (res.failed.length ? t(", {f} nicht möglich (inzwischen geändert?)", { f: res.failed.length }) : ""), res.failed.length > 0);
+    openNode(n.id, { force: true, label: n.type ? null : n.label });
+  };
+  mGo.addEventListener("click", moveGo);
+  moveBox.append(h("div", { class: "el-form-title", text: t("Ausgewählte einem anderen Begriff zuordnen") }),
+    h("div", { class: "small muted", text: t("Die ausgewählten Elemente werden dem Ziel zugeordnet, ihre Zuordnung zu „{b}“ abgelehnt. Bleibt nach jedem Laden erhalten (Kurationsprotokoll); rückgängig im Reiter Entscheidungen.", { b: ttl(n) }) }),
+    h("div", { class: "el-form-grid" }, h("label", { class: "small", text: t("Vorhandener Begriff") }), h("div", {}, mq, mhits, mchosen),
+      h("label", { class: "small", text: t("oder neuer Begriff") }), mde, h("label", { class: "small", text: t("Benennung englisch") }), men),
+    n.label === "Concept" ? h("div", {}, h("label", { class: "small" }, mbro, " ", t("Oberbegriff „{b}“ (nur bei neuem Begriff)", { b: ttl(n) }))) : null,
+    h("div", { class: "el-bar" }, mGo, h("button", { type: "button", class: "link small", onclick: () => { moveBox.hidden = true; } }, t("Abbrechen")), mHint));
+  btnMove.addEventListener("click", () => { moveBox.hidden = !moveBox.hidden; if (!moveBox.hidden) { mUpd(); mq.focus(); } });
   // v62.7: schon entschiedene Zuordnungen gesammelt zurücksetzen (zurück auf „Vorschlag“)
   const dsel = new Map(done.map((r) => [key(r), false]));
   const dbody = h("tbody", {});
@@ -1132,12 +1191,20 @@ function elementsCard(n) {
     !rels.length ? h("div", { class: "muted", text: t("keine offenen Vorschläge") }) : null,
     h("div", { class: "small muted", text: t("Vorschläge aus der Schnittstelle für „{b}“ – mit Kontext: in welcher Nachricht, unter welchem Pfad bzw. in welcher Gruppe das Element vorkommt. Auswählen, dann alle auf einmal entscheiden; die Grundlage aus der Ablage geht mit.", { b: ttl(n) })
       + (done.length ? " " + t("Schon entschieden: {n}.", { n: done.length }) : "") }),
+    // v65.247: Entscheidungshilfe mit Beispielen – wann bestätigen, wann einem anderen Begriff zuordnen, wann ablehnen
+    rels.length ? h("details", { class: "el-hilfe small" }, h("summary", { text: t("Wie entscheide ich? (mit Beispielen)") }),
+      h("ul", { class: "plain" },
+        h("li", {}, h("strong", { text: t("Bestätigen") }), " – ", t("das Element trägt genau diese Bedeutung, auch wenn es an mehreren Stellen vorkommt. Beispiel: „Adresse“ beim Kopf einer Bestellung (…/Order/Address) und bei einer einzelnen Position (…/Order/Item/Address) ist beides eine Adresse – die Stelle steht im Pfad, nicht im Begriff. Alle anhaken und gemeinsam bestätigen.")),
+        h("li", {}, h("strong", { text: t("Anderem Begriff zuordnen") }), " – ", t("das Element meint etwas Engeres oder anderes. Beispiel: „Code“ im Prüfergebnis ist ein Ergebniscode, nicht der allgemeine Begriff „Code“ – eigener Begriff „Code (Prüfergebnis)“ mit Oberbegriff „Code“, bei Feldgruppen über „Eigenen Begriff anlegen“.")),
+        h("li", {}, h("strong", { text: t("Ablehnen") }), " – ", t("das Element hat mit dem Begriff nichts zu tun, etwa nur ein gleich klingender Name. Beispiel: „Art“ in „Art der Zahlung“ gehört nicht zum Begriff „Art“ eines Artikels.")),
+        h("li", { class: "muted" }, t("„Nur aus der Schnittstelle“ (Status automatisch) heißt: Die Zuordnung stammt aus der Schnittstellenbeschreibung und ist noch nicht geprüft – sie zählt als offen, bis Sie entscheiden. Jede Entscheidung steht im Protokoll und bleibt nach dem nächsten Laden erhalten.")))) : null,
     rels.length ? [h("div", { class: "el-bar" }, q, h("button", { type: "button", class: "link small", onclick: () => all(true) }, t("alle")),
       h("button", { type: "button", class: "link small", onclick: () => all(false) }, t("keine")), count),
     h("div", { class: "table-wrap" }, h("table", { class: "el-tbl" },
       h("thead", {}, h("tr", {}, h("th", {}), h("th", { text: t("Element") }), h("th", { text: t("Kontext (Nachricht, Feld, Pfad)") }))), tbody))] : null,
     doneBox,
-    rels.length ? (actionsBar = h("div", { class: "actions" }, btnOk, btnNo, footHint)) : null);
+    rels.length ? moveBox : null,
+    rels.length ? (actionsBar = h("div", { class: "actions" }, btnOk, btnNo, btnMove, footHint)) : null);
   render(); drender();
   const ids = [...new Set([...rels, ...done].map((r) => r.other.id))];
   api(`api/elements/context?${new URLSearchParams(ids.map((x) => ["ids", x]))}`).then((d) => {
@@ -1303,8 +1370,9 @@ function togglePin() {
 }
 // Link auf einen Knoten: Klick öffnet hier; Strg/⌘-Klick bzw. mittlere Taste neuer Tab, Umschalt-Klick neues Fenster
 // (Browser); „↗“ öffnet im Vergleichsfenster
-function nodeLink(ref) {
+function nodeLink(ref, opts = {}) {
   if (!ref) return h("span", { class: "muted", text: "–" });
+  const typ = opts.typ && ref.editable;              // v65.248: Typ auch bei bearbeitbaren Knoten (Beziehungsvorschläge)
   const txt = ttl(ref);
   const here = (e) => {
     if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;      // Browser: neuer Tab/neues Fenster
@@ -1313,7 +1381,8 @@ function nodeLink(ref) {
   };
   return h("span", { class: "node-link" },
     h("a", { class: "link", href: refHash(ref), title: [ttlHint(ref), ref.label, ref.id].filter(Boolean).join(" · "), onclick: here },
-      ref.editable ? null : h("span", { class: "pill type mini", text: ref.label || "" }), abbrify(txt), docBadge(ref)),
+      ref.editable && !typ ? null : h("span", { class: "pill type mini", text: ref.label || "" }), abbrify(txt), docBadge(ref)),
+    typ && ref.subtitle ? h("span", { class: "muted small node-sub", text: ` ${ref.subtitle}` }) : null,
     h("a", { class: "new-win", href: refHash(ref), target: COMPARE_WIN, title: t("In eigenem Fenster öffnen (zum Vergleichen)"),
       "aria-label": t("In eigenem Fenster öffnen (zum Vergleichen)"),
       onclick: (e) => { e.preventDefault(); openWindow(ref); } }, "↗"));
@@ -4428,7 +4497,7 @@ function renderProposals() {
       h("button", { type: "button", class: "small compare", title: t("Anfang hier, Ende im Vergleichsfenster öffnen"),
         onclick: () => { openWindow(it.end); openNode(it.start.id, { label: it.start.editable ? null : it.start.label }); } }, t("Nebeneinander")));
     return h("li", { class: "proposal" },
-      h("div", { class: "p-ends" }, nodeLink(it.start), h("span", { class: "p-rel", text: `↓ ${relTitle(it.type)}` }), nodeLink(it.end)),
+      h("div", { class: "p-ends" }, nodeLink(it.start, { typ: true }), h("span", { class: "p-rel", text: `↓ ${relTitle(it.type)}` }), nodeLink(it.end, { typ: true })),
       it.evidence ? h("div", { class: "p-ev", title: it.evidence, text: it.evidence }) : null,
       st === "implied" ? h("div", { class: "p-ev implied" }, t("ergibt sich über") + " ",
         ...(it.implied_via || []).flatMap((x, i) => [i ? " → " : "", nodeLink(x)])) : null,
@@ -5130,7 +5199,7 @@ function gapGraph() {
       const K = g.kommunikation || { nachrichten: [] };
       if (!K.nachrichten.length) { box.replaceChildren(h("div", { class: "muted small", text: t("keine") })); return; }
       const detail = h("div", { class: "gg-detail small" });
-      const klick = (n) => gkSetze(detail,
+      const klick = (n) => gkSetzeZeigen(detail,
         h("div", {}, h("strong", { text: n.name }), " ", h("span", { class: "muted", text: n.titel || "" })),
         ...n.abweichungen.map((x) => h("div", { class: "gk-abw", text: `≠ ${x.text}` })),
         h("div", { class: "mono gk-code" }, ...n.code.sendet.map((c) => h("div", {}, "→ ", ...belegZeile(c.beleg))), ...n.code.empfaengt.map((c) => h("div", {}, "← ", ...belegZeile(c.beleg)))),
@@ -5279,6 +5348,16 @@ function gapInfo(id) {
   return box;
 }
 function gkSetze(el, ...xs) { el.replaceChildren(...xs.flat().filter((x) => x !== null && x !== undefined && x !== false)); }
+// v65.249: Angaben unter dem Diagramm sichtbar machen – nur scrollen, wenn ihr Anfang nicht im Bild ist; höher als das
+// Fenster: Anfang oben, sonst nur so weit, dass alles zu sehen ist (das Diagramm bleibt möglichst stehen)
+function gkZeigen(el) {
+  requestAnimationFrame(() => {
+    const r = el.getBoundingClientRect(), hoch = window.innerHeight || document.documentElement.clientHeight;
+    if (r.top >= 0 && r.top < hoch - 60) return;
+    el.scrollIntoView({ block: r.height > hoch - 40 ? "start" : "nearest", behavior: "smooth" });
+  });
+}
+function gkSetzeZeigen(el, ...xs) { gkSetze(el, ...xs); gkZeigen(el); }
 function gapGraphProzess(p) {
   const v = p.vorhanden, ab = p.abgeleitet, K = (state.gapGraph.kommunikation || { nachrichten: [] });
   const vModelle = v ? (v.modelle && v.modelle.length ? v.modelle : [{ ...v, key: v.key || `${v.datei}#${v.prozess}`, name: v.prozess }]) : [];
@@ -5303,8 +5382,8 @@ function gapGraphProzess(p) {
   let vw = null, aw = null, aktuell = null, modus = new URLSearchParams(location.hash.slice(1)).get("m") === "kommunikation" ? "kommunikation" : "ablauf";
   const komm = () => modus === "kommunikation";
   const lueckenListe = (ks) => ks.map((k) => gapInfo(k)).filter(Boolean);
-  const zeigeLuecken = (ks) => { gkSetze(detail, ...lueckenListe(ks)); detail.scrollIntoView({ block: "nearest", behavior: "smooth" }); };
-  const zeigen = (id, name, art, st, ks, gegen, zu) => gkSetze(detail, 
+  const zeigeLuecken = (ks) => gkSetzeZeigen(detail, ...lueckenListe(ks));
+  const zeigen = (id, name, art, st, ks, gegen, zu) => gkSetzeZeigen(detail, 
     h("div", {}, h("strong", { text: name }), " ", h("span", { class: "muted", text: `${art} · ${id}` })),
     h("div", {}, h("span", { class: `gg-dot gg-dot-${st}` }), GG_STATUS()[st] || st),
     ...(Array.isArray(zu) ? zu : [zu]),
@@ -5359,7 +5438,7 @@ function gapGraphProzess(p) {
   const nachricht = (n) => {
     for (const r of liste.querySelectorAll("tr[data-n]")) r.classList.toggle("an", r.dataset.n === n.name);
     const a0 = n.abgeleitet[0], v0 = n.vorhanden[0];
-    gkSetze(detail, 
+    gkSetzeZeigen(detail, 
       h("div", {}, h("strong", { text: n.name }), " ", h("span", { class: "muted", text: n.titel || "" })),
       h("div", {}, t("laut Kapitel {k}: {von} → {an}", { k: K.kapitel || "–", von: n.von, an: n.an.join(", ") })),
       h("div", {}, h("span", { class: `gg-dot gk-dot-${n.gesamt}` }), GK_STAND()[n.gesamt] || n.gesamt, " · ",
@@ -5375,7 +5454,7 @@ function gapGraphProzess(p) {
   const elementKomm = (id, name, art, info) => {
     const ns = info.je[id] || (id === "Participant_Teilnehmer" ? K.nachrichten.filter((n) => n.abgeleitet.some((x) => x.baustein === aktuell?.baustein)) : []);
     if (ns.length === 1) return nachricht(ns[0]);
-    gkSetze(detail, h("div", {}, h("strong", { text: name }), " ", h("span", { class: "muted", text: `${art} · ${id}` })),
+    gkSetzeZeigen(detail, h("div", {}, h("strong", { text: name }), " ", h("span", { class: "muted", text: `${art} · ${id}` })),
       ns.length ? h("div", { class: "actions" }, ...ns.map((n) => h("button", { type: "button", class: "small", onclick: () => nachricht(n) }, n.name)))
         : h("div", { class: "muted", text: t("keine Nachricht mit Partnern") }));
   };

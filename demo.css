@@ -21,3 +21,20 @@ html[data-design=kern] :focus-visible{outline:3px solid var(--kern-color-action-
 .aufruf{display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;padding:14px 16px;margin:28px 0}
 .aufruf strong{flex:1 1 260px}html main a.knopf,html[data-design] main a.knopf{display:inline-block;background:var(--accent);color:#fff;text-decoration:none;font-weight:600;border-radius:6px;padding:9px 16px}
 html main a.knopf:hover{filter:brightness(1.1)}header nav a.nav-aufruf{color:var(--accent);font-weight:600}
+.kicker{margin:8px 0 0;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+p.lead{font-size:17px;max-width:46em}
+details.zaehlen{margin:6px 0 4px}details.zaehlen summary{cursor:pointer;font-size:13px;color:var(--accent)}details.zaehlen p{max-width:52em}
+.einstieg{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin:8px 0 4px}
+a.einstieg-k{display:flex;flex-direction:column;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;color:var(--text);text-decoration:none}
+html main a.einstieg-k,html[data-design] main a.einstieg-k{text-decoration:none}a.einstieg-k strong{color:var(--accent)}a.einstieg-k:hover,a.einstieg-k:focus-visible{border-color:var(--accent)}a.einstieg-k span{font-size:13px;color:var(--muted)}
+ol.geschichte{list-style:none;padding:0;margin:12px 0;counter-reset:none}
+li.station{display:grid;grid-template-columns:36px 1fr;gap:12px;padding:0 0 18px;position:relative}
+li.station:not(:last-child)::before{content:"";position:absolute;left:17px;top:36px;bottom:0;border-left:2px solid var(--line)}
+.station-nr{width:36px;height:36px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
+li.station h3{margin:0 0 4px;font-size:17px}li.station p{margin:4px 0}
+.schritt-kopf{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:14px;margin:0 0 8px}
+.schritt-punkte{display:flex;gap:6px}.schritt-punkte span{width:10px;height:10px;border-radius:50%;background:var(--line)}.schritt-punkte span.an{background:var(--accent)}
+main.schritt-seite p{font-size:19px;line-height:1.6;max-width:36em}
+.schritt-nav{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:28px 0 8px;max-width:36em}
+.schritte-aufruf{margin:14px 0 18px}
+.pill.entscheidung-bestaetigt{border-color:#1a7f37;color:#1a7f37}.pill.entscheidung-falsch{border-color:#b42318;color:#b42318}
