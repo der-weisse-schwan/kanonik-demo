@@ -41,7 +41,10 @@
   }
   document.addEventListener("DOMContentLoaded", () => {
     const z = document.getElementById("design-wahl");
-    if (z && !z.querySelector("select")) z.append(window.kanonikDesign.wahl());
+    let sp = "de";
+    try { sp = localStorage.getItem("kanonik.lang") || localStorage.getItem("curator.lang") || document.documentElement.lang || "de"; } catch { /* privat */ }
+    const en = { titel: "Appearance", kern: "KERN (UX standard of the public administration)", klassisch: "Kanonik (classic)" };
+    if (z && !z.querySelector("select")) z.append(window.kanonikDesign.wahl(String(sp).startsWith("en") ? en : undefined));
     for (const el of document.querySelectorAll("[data-logo]")) {
       if (!el.querySelector(".logo-zeichen")) el.insertAdjacentHTML("afterbegin", ZEICHEN);
     }

@@ -724,3 +724,8 @@ body.einfach #f-herkunft, body.einfach #f-doc, body.einfach #f-durchgang { displ
 .erste-schritte ol { display: grid; gap: 14px; margin: 14px 0; padding: 0; list-style: none; }
 .erste-schritte ol li { display: grid; gap: 4px; justify-items: start; }
 .pill.vorrang { border-color: var(--accent); color: var(--accent); }   /* Vorrang nach Rang (v65.216) */
+
+/* K11: Karte „Gleich oder ähnlich benannt“ – Befund als Block (nicht flex wie .banner), eigene Knopfleiste statt .actions */
+.md-befund { display: block; }
+.md-befund p { margin: 4px 0; }
+.md-aktionen { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }

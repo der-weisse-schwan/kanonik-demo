@@ -493,10 +493,10 @@ function parseHash() {
 // ---------------------------------------------------------------- Sichten (v65.119)
 // Eingaben, Jobs und Lesen: die Job-Steuerung bzw. Lese-Oberfläche im selben Fenster, über den Proxy des Curators
 // (kanonik/proxy.py, ein Port, kein CORS). #s=eingaben|jobs|lesen; „Kuration“ führt zur letzten Ansicht zurück.
-const SICHTEN = { eingaben: "jobs/#eingaben", jobs: "jobs/#jobs", lesen: "lesen/" };
+const SICHTEN = { eingaben: "jobs/job/#eingaben", jobs: "jobs/job/#jobs", lesen: "lesen/" };   // Job-Steuerung unter job/ (v65.327)
 function sichtAusHash() {
   const raw = location.hash.slice(1);
-  if (!raw.startsWith("s=")) return null;
+  if (!raw.startsWith("s=") || UNTER_PORTAL) return null;
   const s = new URLSearchParams(raw).get("s");
   return SICHTEN[s] ? s : null;
 }
@@ -521,7 +521,11 @@ function zeigeSicht(s, push = true) {
   if (!s) state.shownHash = location.hash;
   state.sicht = s;
 }
+// Hinter dem Portal (Job-Steuerung, Pfad /kuration/): Job-Steuerung und Lese-Oberfläche sind Funktionen des Portals –
+// keine eigenen Sichten (sonst stünde die Job-Steuerung ein zweites Mal unter kuration/jobs/), dafür „Portal“.
+const UNTER_PORTAL = /\/kuration\//.test(location.pathname);
 function initSichten() {
+  if (UNTER_PORTAL) { $("portal-link").hidden = false; return; }
   if (STATIC || !state.config.proxy) return;
   $("sichten").hidden = false;
   for (const b of document.querySelectorAll("#sichten button")) {
@@ -737,6 +741,7 @@ function renderDetail() {
   if (SCHEMA_LABELS.some((l) => n.labels.includes(l))) parts.push(schemaCard(n));
   // Beziehungen und Pfade, nach Gruppen (Einstellungen: Anzeige)
   for (const card of relationCards(n)) parts.push(card);
+  if (n.labels.includes("Role") || n.labels.includes("Concept")) parts.push(aehnlichCard(n));     // K11
 
   // Allgemeines Wort (kanonik/allgemein.py): Vorschläge über die Benennung und spezifische Datenelemente bereinigen
   if (n.allgemein && !readOnlyNode && !state.config.readonly) parts.push(generalCard(n));
@@ -751,7 +756,9 @@ function renderDetail() {
     h("div", { class: "summary-aktionen small" },          // Links und Knöpfe nicht in summary (BITV: keine Bedienelemente darin)
       n.evidence.length > 1 ? evidenceSortSelect(n) : null,
       n.evidence.length > 1 && evDocs ? h("span", { class: "ev-all" }, doclingLink({ node: n.id }, t("alle im Dokument zeigen"))) : null,
-      n.evidence.length && !state.config.readonly ? h("span", { class: "ev-all" }, " · ", h("button", { type: "button", class: "link small danger",
+      // „alle entfernen“ erst ab zwei Belegen – bei einem genügt „entfernen“ am Beleg (Befund explorativ 19.12.: „· alle
+      // entfernen (1)“ mit Trennzeichen ohne etwas davor)
+      n.evidence.length > 1 && !state.config.readonly ? h("span", { class: "ev-all" }, " · ", h("button", { type: "button", class: "link small danger",
         title: t("Alle Quellbelege dieses Knotens entfernen (z. B. Erwähnungen eines allgemeinen Wortes) – im Protokoll, auch nach dem nächsten Laden"),
         onclick: (ev) => { ev.preventDefault(); removeEvidence(n, n.evidence, true); } }, t("alle entfernen ({n})", { n: n.evidence.length }))) : null),
     ...evidenceList(n), n.evidence.length ? null : h("div", { class: "muted", text: t("keine") }), chapterLink));
@@ -1076,7 +1083,7 @@ function elementsCard(n) {
     let res;
     try { res = await api("api/relation/bulk", { method: "POST", body: JSON.stringify({ action, user,
       items: rs.map((r) => ({ start: r.curate.start, type: r.curate.type, end: r.curate.end, start_label: r.curate.start_label || null, expected_status: (r.props || {}).status ?? null })),
-      comment: ($("comment") || {}).value || t("Sammelentscheidung Datenelemente → {b}", { b: ttl(n) }) }) }); }
+      comment: ($("comment") || {}).value || state.basisNote || t("Sammelentscheidung Datenelemente → {b}", { b: ttl(n) }) }) }); }
     catch (e) { toast(e.message, true); return; }
     toast((action === "confirm" ? t("{d} bestätigt", { d: res.done }) : t("{d} abgelehnt", { d: res.done }))
       + (res.failed.length ? t(", {f} nicht möglich (inzwischen geändert?)", { f: res.failed.length }) : ""), res.failed.length > 0);
@@ -1170,7 +1177,7 @@ function elementsCard(n) {
     let res;
     try { res = await api("api/relation/bulk", { method: "POST", body: JSON.stringify({ action: "reset", user,
       items: rs.map((r) => ({ start: r.curate.start, type: r.curate.type, end: r.curate.end, start_label: r.curate.start_label || null, expected_status: r.props.status })),
-      comment: ($("comment") || {}).value || t("Sammelentscheidung Datenelemente → {b} zurückgesetzt", { b: ttl(n) }) }) }); }
+      comment: ($("comment") || {}).value || state.basisNote || t("Sammelentscheidung Datenelemente → {b} zurückgesetzt", { b: ttl(n) }) }) }); }
     catch (e) { toast(e.message, true); return; }
     toast(t("{d} zurückgesetzt", { d: res.done }) + (res.failed.length ? t(", {f} nicht möglich (inzwischen geändert?)", { f: res.failed.length }) : "")
       + zugleichHinweis(res), res.failed.length > 0 || !!zugleichHinweis(res));
@@ -1370,6 +1377,53 @@ function togglePin() {
 }
 // Link auf einen Knoten: Klick öffnet hier; Strg/⌘-Klick bzw. mittlere Taste neuer Tab, Umschalt-Klick neues Fenster
 // (Browser); „↗“ öffnet im Vergleichsfenster
+// K11: gleich oder ähnlich benannte Rollen und Begriffe; Mehrdeutigkeit (eine Bezeichnung für Handelnden und Gegenstand)
+// bzw. falsche Systembenennung „X (System)“ feststellen und als Entscheidung der Domäne festhalten (knowledge/mehrdeutig.yaml)
+const mdStand = (s) => s === "mehrdeutig" ? t("mehrdeutig (bestätigt)") : s === "verschieden" ? t("keine Mehrdeutigkeit") : t("offen");
+function aehnlichCard(n) {
+  const kopf = (k) => h("summary", { text: k === undefined ? t("Gleich oder ähnlich benannt") : t("Gleich oder ähnlich benannt ({n})", { n: k }) });
+  const box = h("details", { class: "card aehnlich-card", open: true }, kopf(), loadingEl());
+  const entscheiden = async (d, was) => {
+    const user = $("user").value.trim();
+    if (!user) { toast(t("Bitte oben einen Bearbeiternamen eintragen."), true); $("user").focus(); return; }
+    try { await api("api/mehrdeutig/entscheiden", { method: "POST", body: JSON.stringify({ schluessel: d.schluessel, entscheidung: was, user,
+      bezeichnung: d.titel }) }); }
+    catch (e) { toast(e.message, true); return; }
+    toast(t("Festgehalten: {s}", { s: mdStand(was) }));
+    laden();
+  };
+  const laden = async () => {
+    let d;
+    try { d = await api(`api/aehnlich?id=${encodeURIComponent(n.id)}`); }
+    catch (e) { box.replaceChildren(kopf(), h("p", { class: "muted small", text: e.message })); return; }
+    const kids = [kopf(d.knoten.length)];
+    const b = d.befund;
+    if (b) {
+      const satz = [];
+      if (b.arten.includes("rolle_und_begriff")) satz.push(t("„{x}“ wird {r}-mal als Handelnder (Rolle, führt aus, Subjekt einer Regel) und {b}-mal als Gegenstand (Begriff, Regel gilt für) verwendet – Kapitel {k}.",
+        { x: Object.keys(b.bezeichnungen).join(" / "), r: b.rolle, b: b.begriff, k: b.kapitel.join(", ") }));
+      if (b.systembenennung.length) satz.push(t("{namen}: Benennung „X (System)“ mit einem Teilnehmer statt des Systems der Domäne ({system}).",
+        { namen: b.systembenennung.join(", "), system: b.systemname || "?" }));
+      const knoepfe = state.config.readonly ? [] : [
+        h("button", { type: "button", class: "primary", onclick: () => entscheiden(d, "mehrdeutig"), text: t("Mehrdeutig – Belege trennen") }),
+        h("button", { type: "button", onclick: () => entscheiden(d, "verschieden"), text: t("Keine Mehrdeutigkeit") }),
+        b.stand !== "offen" ? h("button", { type: "button", onclick: () => entscheiden(d, "offen"), text: t("Entscheidung zurücknehmen") }) : null];
+      // Befund 17.12.: nicht .actions (Fußleiste mit negativem Rand, sticky) – sie überdeckte „Stand: …“
+      kids.push(h("div", { class: (b.stand === "offen" ? "banner warn" : "banner") + " md-befund" }, ...satz.map((x) => h("p", { text: x })),
+        h("p", { class: "small md-stand", text: t("Stand: {s}", { s: mdStand(b.stand) }) }), h("div", { class: "md-aktionen" }, ...knoepfe)));
+      kids.push(h("details", {}, h("summary", { class: "small", text: t("Verwendungen ({n})", { n: b.beispiele.length }) }),
+        h("ul", { class: "small" }, ...b.beispiele.map((x) => h("li", {}, h("span", { class: "pill type", text: x.art === "rolle" ? t("Handelnder") : t("Gegenstand") }),
+          " ", t("Kap. {k}", { k: x.kapitel }), " – ", x.bezeichnung, ": ", x.wo)))));
+    }
+    if (d.knoten.length) kids.push(h("ul", { class: "aehnlich-liste" }, ...d.knoten.map((k) => h("li", {}, nodeLink(k), " ",
+      h("span", { class: "pill type", text: k.type }), " ", h("span", { class: "muted small", text: k.art === "gleich" ? t("gleich benannt") : t("ähnlich benannt") })))));
+    else kids.push(h("p", { class: "muted small", text: t("Keine gleich oder ähnlich benannten Rollen und Begriffe.") }));
+    box.replaceChildren(...kids);
+  };
+  laden();
+  return box;
+}
+
 function nodeLink(ref, opts = {}) {
   if (!ref) return h("span", { class: "muted", text: "–" });
   const typ = opts.typ && ref.editable;              // v65.248: Typ auch bei bearbeitbaren Knoten (Beziehungsvorschläge)
@@ -1740,6 +1794,8 @@ function linkForm(n) {
   const opts = [["BROADER:out", "Oberbegriff hinzufügen (dieser Knoten ist Unterbegriff)"], ["BROADER:in", "Unterbegriff hinzufügen"],
     ["EXACT_MATCH:out", "Gleichbedeutend / Übersetzung – geht im Ziel auf"], ["EXACT_MATCH:in", "Gleichbedeutend / Übersetzung – dieser Knoten bleibt"],
     ["CLOSE_MATCH:out", "Nahe Entsprechung / Übersetzung – ohne Zusammenführen"], ["RELATED:out", "Verwandt"],
+    ["USES_SYSTEM:out", "Kontext: nutzt System / hat Zugriff auf …"], ["RESPONSIBLE_FOR:out", "Kontext: zuständig für …"],
+    ["SUPERIOR_OF:out", "Kontext: übergeordnete Stelle von …"], ["SUPERIOR_OF:in", "Kontext: gehört zu Stelle … (übergeordnete Stelle hinzufügen)"],
     ["REFERS_TO:out", "Zuordnen: diese Erwähnung meint …"]].filter(([k]) => linkAllowedFor(n, k.split(":")[0])).map(([k, lab]) => [k, t(lab)]);
   const sel = h("select", { "aria-label": t("Art der Verknüpfung") }, ...opts.map(([v, lab]) => h("option", { value: v, text: lab })));
   const inp = h("input", { type: "search", placeholder: t("Ziel suchen: Begriff, Rolle, Datenelement, Nachricht …"), "aria-label": t("Ziel der Verknüpfung") });
@@ -1835,7 +1891,9 @@ const ontoAn = () => !!(state.config && state.config.domaene && state.config.dom
 // Zurück zur Knotenansicht nach einem anderen Reiter: hat sich inzwischen etwas geändert (z. B. Sammelentscheidung
 // zurückgenommen, Begriff gelöscht), den Knoten neu laden statt die alte Ansicht zu zeigen
 function nodeWieder() {
-  if (!state.node) return;
+  // ohne gewählten Knoten die Startansicht statt der Ansicht des anderen Reiters (Befund explorativ 19.12.: nach
+  // „Quellen“ → „Knoten“ blieb rechts „Vorhandene Eingaben“ stehen)
+  if (!state.node) { $("detail").dataset.maske = "knoten"; $("detail").replaceChildren(state.einfach ? ersteSchritte() : leerAnsicht()); return; }
   if (state.nodeVer !== (state.dataVer || 0) && !isDirty()) openNode(state.node.id, { force: true, push: false, label: state.node.type ? null : state.node.label });
   else renderDetail();
 }
@@ -4359,6 +4417,8 @@ async function showBpmn(box, a, opts = {}) {
     const ids = (a.elementIds || []).filter((id) => reg.get(id));
     for (const id of ids) canvas.addMarker(id, "rule-hl");
     canvas.zoom("fit-viewport");
+    box.classList.add("gg-canvas");                      // Größe steuern wie in „BPMN als Graph“ (Befund 11.12.)
+    ggSteuerung(box, canvas, opts.seite || "knoten");
     if (opts.prefix !== undefined) {
       viewer.get("eventBus").on("element.click", (ev) => {
         const ref = diagramNodeRef(ev.element, opts.prefix);
@@ -5128,7 +5188,10 @@ async function init() {
       $("p-type").value = ty;
     }
     if (qs.get("same")) $("p-same").value = qs.get("same");
+    const lab = qs.get("label");                       // Knotentyp im Reiter Knoten (z. B. DomainElement für „Domänenmodell entscheiden“)
+    if (lab && [...$("f-type").options].some((o) => o.value === lab)) { $("f-type").value = lab; storage("curator.type", lab); }
     setTab(qt);
+    if (lab && qt === "nodes") search();
     history.replaceState(history.state, "", location.pathname + location.hash);
   }
 }
