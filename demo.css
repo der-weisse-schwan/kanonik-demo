@@ -6,8 +6,11 @@ a.einstieg-k img.vh-vorschau{width:100%;height:auto;border-radius:6px;margin-bot
 :root{--bg:#f6f7f9;--panel:#fff;--text:#1d2129;--muted:#5b6270;--line:#dde1e7;--accent:#2f6fde}
 @media (prefers-color-scheme:dark){:root{--bg:#15171b;--panel:#1d2026;--text:#e6e8ec;--muted:#a3a9b5;--line:#2e333b;--accent:#7aa7ff}}
 *{box-sizing:border-box}body{margin:0;font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--text)}
-header{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:12px 24px;border-bottom:1px solid var(--line);background:var(--panel)}
-header .marke{font-weight:700}header nav{display:flex;gap:14px;flex-wrap:wrap;flex:1}header a{color:var(--text);text-decoration:none}
+header{display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap;padding:12px 24px;border-bottom:1px solid var(--line);background:var(--panel)}
+header .marke{font-weight:700}header nav{display:flex;gap:6px 16px;flex-wrap:wrap;flex:1 1 auto}header a{color:var(--text);text-decoration:none}
+header nav a{white-space:nowrap}.sprachen{margin-left:auto}
+@media (max-width:1400px){header nav{order:3;flex-basis:100%}}
+@media (max-width:600px){header{padding:10px 16px}header nav{gap:4px 14px;font-size:15px}main table{display:block;overflow-x:auto}th,td{overflow-wrap:anywhere}}
 header a:hover{color:var(--accent)}.sprachen a{margin-left:8px;font-size:13px}.sprachen a.aktiv{font-weight:700}
 main{max-width:980px;margin:0 auto;padding:24px 16px 48px}h1{font-size:28px;margin:8px 0 12px}h2{font-size:19px;margin:28px 0 8px}
 a{color:var(--accent)}.muted{color:var(--muted)}.klein{font-size:13px}
