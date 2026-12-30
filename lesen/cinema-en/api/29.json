@@ -1,0 +1,1 @@
+{"datei":"services/src/main/java/de/novatec/bpm/model/Request.java","start":4,"zeile":8,"zeilen":["","import java.util.List;","","@Data","public class Request {","    private List<String> seats;","    private String name;","}"],"gesamt":11}

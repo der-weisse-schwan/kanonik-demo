@@ -399,6 +399,20 @@
   va:alias "Circulating Book"@de ;
   va:domain <urn:kanonik:library:am:domain:d-katalog> .
 
+<urn:kanonik:library:concept:ausleihe> a archimate:BusinessObject ;
+  archimate:name "Ausleihe"@de ;
+  rdfs:label "Ausleihe"@de ;
+  dct:type archimate-skos:BusinessObject ;
+  archimate:identifier "li_fachkonzept:concept:ausleihe" ;
+  va:layer "Business" ;
+  va:aspect "PassiveStructure" ;
+  va:origin "graph" ;
+  va:status "extracted" ;
+  archimate:documentation "Mitnahme eines vorgemerkten Exemplars durch den Leser; schließt die Vormerkung ab."@de ;
+  va:alias "Checkout"@de ;
+  va:alias "Lending"@de ;
+  va:domain <urn:kanonik:library:am:domain:d-ausleihe> .
+
 <urn:kanonik:library:concept:ausleihe-gescheitert> a archimate:BusinessObject ;
   archimate:name "Ausleihe gescheitert"@de ;
   rdfs:label "Ausleihe gescheitert"@de ;
@@ -638,6 +652,19 @@
   archimate:documentation "Ergebnis, wenn die Vormerkung nicht besteht, einem anderen Leser gehört oder bereits storniert ist."@de ;
   va:domain <urn:kanonik:library:am:domain:d-ausleihe> .
 
+<urn:kanonik:library:concept:tagesliste> a archimate:BusinessObject ;
+  archimate:name "Tagesliste"@de ;
+  rdfs:label "Tagesliste"@de ;
+  dct:type archimate-skos:BusinessObject ;
+  archimate:identifier "li_fachkonzept:concept:tagesliste" ;
+  va:layer "Business" ;
+  va:aspect "PassiveStructure" ;
+  va:origin "graph" ;
+  va:status "extracted" ;
+  archimate:documentation "Übersicht aller ablaufenden Vormerkungen und aller überfälligen Ausleihen; wird zu Beginn jedes Tages ausgewertet."@de ;
+  va:alias "Daily Sheet"@de ;
+  va:domain <urn:kanonik:library:am:domain:d-ausleihe> .
+
 <urn:kanonik:library:concept:titel> a archimate:BusinessObject ;
   archimate:name "Titel"@de ;
   rdfs:label "Titel"@de ;
@@ -692,6 +719,16 @@
   rdfs:label "Vormerkung abgelaufen"@de ;
   dct:type archimate-skos:BusinessObject ;
   archimate:identifier "li_fachkonzept:concept:vormerkung-abgelaufen" ;
+  va:layer "Business" ;
+  va:aspect "PassiveStructure" ;
+  va:origin "graph" ;
+  va:status "extracted" .
+
+<urn:kanonik:library:event:vormerkung-abgelaufen> a archimate:BusinessObject ;
+  archimate:name "Vormerkung abgelaufen"@de ;
+  rdfs:label "Vormerkung abgelaufen"@de ;
+  dct:type archimate-skos:BusinessObject ;
+  archimate:identifier "li_fachkonzept:event:vormerkung-abgelaufen" ;
   va:layer "Business" ;
   va:aspect "PassiveStructure" ;
   va:origin "graph" ;
@@ -1161,19 +1198,15 @@
   va:status "extracted" ;
   va:domain <urn:kanonik:library:am:domain:d-ausleihe> .
 
-<urn:kanonik:library:concept:ausleihe> a archimate:ApplicationComponent ;
+<urn:kanonik:library:role:ausleihe> a archimate:ApplicationComponent ;
   archimate:name "Ausleihe"@de ;
   rdfs:label "Ausleihe"@de ;
   dct:type archimate-skos:ApplicationComponent ;
-  archimate:identifier "li_fachkonzept:concept:ausleihe" ;
+  archimate:identifier "li_fachkonzept:role:ausleihe" ;
   va:layer "Application" ;
   va:aspect "ActiveStructure" ;
   va:origin "graph" ;
   va:status "extracted" ;
-  archimate:documentation "Mitnahme eines vorgemerkten Exemplars durch den Leser; schließt die Vormerkung ab."@de ;
-  va:alias "Checkout"@de ;
-  va:alias "Lending"@de ;
-  va:domain <urn:kanonik:library:am:domain:d-ausleihe> ;
   va:domain <urn:kanonik:library:am:domain:d-katalog> .
 
 <urn:kanonik:library:concept:bestand> a archimate:ApplicationComponent ;
@@ -1239,17 +1272,15 @@
   archimate:documentation "Zeigt die aktuellen Vormerkungen und Ausleihen eines Lesers und ermöglicht das Vormerken eines Exemplars und das Stornieren einer Vormerkung."@de ;
   va:domain <urn:kanonik:library:am:domain:d-ausleihe> .
 
-<urn:kanonik:library:concept:tagesliste> a archimate:ApplicationComponent ;
+<urn:kanonik:library:role:tagesliste> a archimate:ApplicationComponent ;
   archimate:name "Tagesliste"@de ;
   rdfs:label "Tagesliste"@de ;
   dct:type archimate-skos:ApplicationComponent ;
-  archimate:identifier "li_fachkonzept:concept:tagesliste" ;
+  archimate:identifier "li_fachkonzept:role:tagesliste" ;
   va:layer "Application" ;
   va:aspect "ActiveStructure" ;
   va:origin "graph" ;
   va:status "extracted" ;
-  archimate:documentation "Übersicht aller ablaufenden Vormerkungen und aller überfälligen Ausleihen; wird zu Beginn jedes Tages ausgewertet."@de ;
-  va:alias "Daily Sheet"@de ;
   va:domain <urn:kanonik:library:am:domain:d-ausleihe> .
 
 <urn:kanonik:library:Ereignisse_book> a archimate:ApplicationInterface ;
@@ -3411,16 +3442,20 @@
 <urn:kanonik:library:process:4.3:E3> archimate:access <urn:kanonik:library:concept:leihfrist> .
 <urn:kanonik:library:process:4.4:A1> archimate:access <urn:kanonik:library:concept:ablaufdatum> .
 <urn:kanonik:library:process:4.4:A1> archimate:access <urn:kanonik:library:concept:befristete-vormerkung> .
-<urn:kanonik:library:process:4.4:A1> archimate:access <urn:kanonik:library:concept:vormerkung-abgelaufen> .
+<urn:kanonik:library:process:4.4:A1> archimate:access <urn:kanonik:library:concept:tagesliste> .
+<urn:kanonik:library:process:4.4:A1> archimate:access <urn:kanonik:library:event:vormerkung-abgelaufen> .
 <urn:kanonik:library:process:4.4:A2> archimate:access <urn:kanonik:library:concept:befristete-vormerkung> .
-<urn:kanonik:library:process:4.4:A2> archimate:access <urn:kanonik:library:concept:vormerkung-abgelaufen> .
-<urn:kanonik:library:process:4.4:E2> archimate:access <urn:kanonik:library:concept:vormerkung-abgelaufen> .
+<urn:kanonik:library:process:4.4:A2> archimate:access <urn:kanonik:library:event:vormerkung-abgelaufen> .
+<urn:kanonik:library:process:4.4:E2> archimate:access <urn:kanonik:library:event:vormerkung-abgelaufen> .
 <urn:kanonik:library:process:4.4:E3> archimate:access <urn:kanonik:library:concept:verfugbar> .
+<urn:kanonik:library:process:4.5:A1> archimate:access <urn:kanonik:library:concept:ausleihe> .
 <urn:kanonik:library:process:4.5:A1> archimate:access <urn:kanonik:library:concept:leihfrist> .
+<urn:kanonik:library:process:4.5:A1> archimate:access <urn:kanonik:library:concept:tagesliste> .
 <urn:kanonik:library:process:4.5:A1> archimate:access <urn:kanonik:library:concept:uberfallige-ausleihe> .
 <urn:kanonik:library:process:4.5:A2> archimate:access <urn:kanonik:library:concept:uberfallige-ausleihe> .
 <urn:kanonik:library:process:4.5:A2> archimate:access <urn:kanonik:library:concept:uberfallige-ausleihe-registriert> .
 <urn:kanonik:library:process:4.5:E2> archimate:access <urn:kanonik:library:concept:uberfallige-ausleihe-registriert> .
+<urn:kanonik:library:process:4.6:A1> archimate:access <urn:kanonik:library:concept:ausleihe> .
 <urn:kanonik:library:process:4.6:A1> archimate:access <urn:kanonik:library:concept:exemplar> .
 <urn:kanonik:library:process:4.6:A1> archimate:access <urn:kanonik:library:concept:exemplar-zuruckgegeben> .
 <urn:kanonik:library:process:4.6:A1> archimate:access <urn:kanonik:library:concept:ruckgabe> .
@@ -3428,6 +3463,7 @@
 <urn:kanonik:library:process:4.6:A2> archimate:access <urn:kanonik:library:concept:uberfallige-ausleihe> .
 <urn:kanonik:library:process:4.6:E1> archimate:access <urn:kanonik:library:concept:exemplar-zuruckgegeben> .
 <urn:kanonik:library:process:4.6:E3> archimate:access <urn:kanonik:library:concept:gebuhren-anwenden> .
+<urn:kanonik:library:process:4.7:A1> archimate:access <urn:kanonik:library:concept:ausleihe> .
 <urn:kanonik:library:process:4.7:A1> archimate:access <urn:kanonik:library:concept:leserprofil> .
 <urn:kanonik:library:process:4.7:A1> archimate:access <urn:kanonik:library:concept:uberfallige-ausleihe> .
 <urn:kanonik:library:process:4.7:A1> archimate:access <urn:kanonik:library:concept:vormerkung> .
@@ -3497,10 +3533,10 @@
 <urn:kanonik:library:am:domain:d-ausleihe> archimate:aggregation <urn:kanonik:library:concept:uberfallige-ausleihe-registriert> .
 <urn:kanonik:library:am:domain:d-ausleihe> archimate:aggregation <urn:kanonik:library:concept:verfugbar> .
 <urn:kanonik:library:am:domain:d-ausleihe> archimate:aggregation <urn:kanonik:library:concept:vormerkung> .
-<urn:kanonik:library:am:domain:d-ausleihe> archimate:aggregation <urn:kanonik:library:concept:vormerkung-abgelaufen> .
 <urn:kanonik:library:am:domain:d-ausleihe> archimate:aggregation <urn:kanonik:library:concept:vormerkung-gescheitert> .
 <urn:kanonik:library:am:domain:d-ausleihe> archimate:aggregation <urn:kanonik:library:concept:vormerkung-storniert> .
 <urn:kanonik:library:am:domain:d-ausleihe> archimate:aggregation <urn:kanonik:library:concept:zweigstelle> .
+<urn:kanonik:library:am:domain:d-ausleihe> archimate:aggregation <urn:kanonik:library:event:vormerkung-abgelaufen> .
 <urn:kanonik:library:am:domain:d-ausleihe> archimate:aggregation <urn:kanonik:library:process:4.1> .
 <urn:kanonik:library:am:domain:d-ausleihe> archimate:aggregation <urn:kanonik:library:process:4.1:A1> .
 <urn:kanonik:library:am:domain:d-ausleihe> archimate:aggregation <urn:kanonik:library:process:4.1:A2> .
@@ -3603,11 +3639,11 @@
 <urn:kanonik:library:am:domain:d-ausleihe> archimate:aggregation <urn:kanonik:library:role:forscher> .
 <urn:kanonik:library:am:domain:d-ausleihe> archimate:aggregation <urn:kanonik:library:role:leser> .
 <urn:kanonik:library:am:domain:d-ausleihe> archimate:aggregation <urn:kanonik:library:role:normaler-leser> .
+<urn:kanonik:library:am:domain:d-ausleihe> archimate:aggregation <urn:kanonik:library:role:tagesliste> .
 <urn:kanonik:library:am:domain:d-katalog> archimate:aggregation <urn:kanonik:library:am:ex:5-1:dienst:aufnahme-eines-buches-in-den-katalog> .
 <urn:kanonik:library:am:domain:d-katalog> archimate:aggregation <urn:kanonik:library:am:ex:5-2:dienst:aufnahme-von-exemplaren> .
 <urn:kanonik:library:am:domain:d-katalog> archimate:aggregation <urn:kanonik:library:am:ex:5-2:funktion:exemplaraufnahme> .
 <urn:kanonik:library:am:domain:d-katalog> archimate:aggregation <urn:kanonik:library:concept:ausleihbares-exemplar> .
-<urn:kanonik:library:am:domain:d-katalog> archimate:aggregation <urn:kanonik:library:concept:ausleihe> .
 <urn:kanonik:library:am:domain:d-katalog> archimate:aggregation <urn:kanonik:library:concept:buch> .
 <urn:kanonik:library:am:domain:d-katalog> archimate:aggregation <urn:kanonik:library:concept:buch-aufgenommen> .
 <urn:kanonik:library:am:domain:d-katalog> archimate:aggregation <urn:kanonik:library:concept:exemplar> .
@@ -3640,6 +3676,7 @@
 <urn:kanonik:library:am:domain:d-katalog> archimate:aggregation <urn:kanonik:library:req:5.2:A2:Z1> .
 <urn:kanonik:library:am:domain:d-katalog> archimate:aggregation <urn:kanonik:library:req:5.2:A3:Z1> .
 <urn:kanonik:library:am:domain:d-katalog> archimate:aggregation <urn:kanonik:library:req:5.2:A4:Z1> .
+<urn:kanonik:library:am:domain:d-katalog> archimate:aggregation <urn:kanonik:library:role:ausleihe> .
 <urn:kanonik:library:am:domain:d-katalog> archimate:aggregation <urn:kanonik:library:role:bibliotheksmitarbeiter> .
 <urn:kanonik:library:Ereignisse_book> archimate:assignment <urn:kanonik:library:Ereignisse_book_empfaengt_BookCheckedOut> .
 <urn:kanonik:library:Ereignisse_book> archimate:assignment <urn:kanonik:library:Ereignisse_book_empfaengt_BookHoldCanceled> .
@@ -3700,7 +3737,6 @@
 <urn:kanonik:library:role:normaler-leser> archimate:assignment <urn:kanonik:library:process:4.2> .
 <urn:kanonik:library:role:normaler-leser> archimate:assignment <urn:kanonik:library:process:4.2:A2> .
 <urn:kanonik:library:am:ex:4-3:akteur:bibliothek> archimate:association <urn:kanonik:library:role:bibliothek-system> .
-<urn:kanonik:library:concept:ausleihe> archimate:association <urn:kanonik:library:concept:uberfallige-ausleihe> .
 <urn:kanonik:library:process:4.1> archimate:association <urn:kanonik:library:process:4.1:E1> .
 <urn:kanonik:library:process:4.1> archimate:association <urn:kanonik:library:process:4.1:E2> .
 <urn:kanonik:library:process:4.1> archimate:association <urn:kanonik:library:process:4.1:E3> .
@@ -3753,8 +3789,8 @@
 <urn:kanonik:library:process:4.1:R8> archimate:association <urn:kanonik:library:process:4.1:E2> .
 <urn:kanonik:library:process:4.1:R9> archimate:association <urn:kanonik:library:concept:ablaufdatum> .
 <urn:kanonik:library:process:4.1:R9> archimate:association <urn:kanonik:library:concept:befristete-vormerkung> .
-<urn:kanonik:library:process:4.1:R9> archimate:association <urn:kanonik:library:concept:tagesliste> .
 <urn:kanonik:library:process:4.1:R9> archimate:association <urn:kanonik:library:process:4.1:A4> .
+<urn:kanonik:library:process:4.1:R9> archimate:association <urn:kanonik:library:role:tagesliste> .
 <urn:kanonik:library:process:4.2> archimate:association <urn:kanonik:library:process:4.2:E1> .
 <urn:kanonik:library:process:4.2> archimate:association <urn:kanonik:library:process:4.2:E2> .
 <urn:kanonik:library:process:4.2> archimate:association <urn:kanonik:library:process:4.2:E3> .
@@ -3819,7 +3855,6 @@
 <urn:kanonik:library:process:4.4> archimate:association <urn:kanonik:library:process:4.4:R3> .
 <urn:kanonik:library:process:4.4> archimate:association <urn:kanonik:library:process:4.4:R4> .
 <urn:kanonik:library:process:4.4> archimate:association <urn:kanonik:library:process:4.4:R5> .
-<urn:kanonik:library:process:4.4:A1> archimate:association <urn:kanonik:library:concept:tagesliste> .
 <urn:kanonik:library:process:4.4:R1> archimate:association <urn:kanonik:library:concept:ablaufdatum> .
 <urn:kanonik:library:process:4.4:R1> archimate:association <urn:kanonik:library:concept:befristete-vormerkung> .
 <urn:kanonik:library:process:4.4:R1> archimate:association <urn:kanonik:library:concept:tagesliste> .
@@ -3827,12 +3862,12 @@
 <urn:kanonik:library:process:4.4:R1> archimate:association <urn:kanonik:library:process:4.4:E1> .
 <urn:kanonik:library:process:4.4:R1> archimate:association <urn:kanonik:library:role:bibliothek-system> .
 <urn:kanonik:library:process:4.4:R2> archimate:association <urn:kanonik:library:concept:befristete-vormerkung> .
-<urn:kanonik:library:process:4.4:R2> archimate:association <urn:kanonik:library:concept:vormerkung-abgelaufen> .
+<urn:kanonik:library:process:4.4:R2> archimate:association <urn:kanonik:library:event:vormerkung-abgelaufen> .
 <urn:kanonik:library:process:4.4:R2> archimate:association <urn:kanonik:library:process:4.4:A2> .
 <urn:kanonik:library:process:4.4:R2> archimate:association <urn:kanonik:library:process:4.4:E2> .
 <urn:kanonik:library:process:4.4:R2> archimate:association <urn:kanonik:library:role:bibliothek-system> .
 <urn:kanonik:library:process:4.4:R3> archimate:association <urn:kanonik:library:concept:vormerkung> .
-<urn:kanonik:library:process:4.4:R3> archimate:association <urn:kanonik:library:concept:vormerkung-abgelaufen> .
+<urn:kanonik:library:process:4.4:R3> archimate:association <urn:kanonik:library:event:vormerkung-abgelaufen> .
 <urn:kanonik:library:process:4.4:R3> archimate:association <urn:kanonik:library:process:4.4:A2> .
 <urn:kanonik:library:process:4.4:R3> archimate:association <urn:kanonik:library:process:4.4:E2> .
 <urn:kanonik:library:process:4.4:R3> archimate:association <urn:kanonik:library:role:bibliothek-system> .
@@ -3848,8 +3883,6 @@
 <urn:kanonik:library:process:4.5> archimate:association <urn:kanonik:library:process:4.5:R1> .
 <urn:kanonik:library:process:4.5> archimate:association <urn:kanonik:library:process:4.5:R2> .
 <urn:kanonik:library:process:4.5> archimate:association <urn:kanonik:library:process:4.5:R3> .
-<urn:kanonik:library:process:4.5:A1> archimate:association <urn:kanonik:library:concept:ausleihe> .
-<urn:kanonik:library:process:4.5:A1> archimate:association <urn:kanonik:library:concept:tagesliste> .
 <urn:kanonik:library:process:4.5:R1> archimate:association <urn:kanonik:library:concept:ausleihe> .
 <urn:kanonik:library:process:4.5:R1> archimate:association <urn:kanonik:library:concept:leihfrist> .
 <urn:kanonik:library:process:4.5:R1> archimate:association <urn:kanonik:library:concept:tagesliste> .
@@ -3873,7 +3906,6 @@
 <urn:kanonik:library:process:4.6> archimate:association <urn:kanonik:library:process:4.6:R2> .
 <urn:kanonik:library:process:4.6> archimate:association <urn:kanonik:library:process:4.6:R3> .
 <urn:kanonik:library:process:4.6> archimate:association <urn:kanonik:library:process:4.6:R4> .
-<urn:kanonik:library:process:4.6:A1> archimate:association <urn:kanonik:library:concept:ausleihe> .
 <urn:kanonik:library:process:4.6:R1> archimate:association <urn:kanonik:library:concept:ausleihe> .
 <urn:kanonik:library:process:4.6:R1> archimate:association <urn:kanonik:library:concept:exemplar> .
 <urn:kanonik:library:process:4.6:R1> archimate:association <urn:kanonik:library:concept:exemplar-zuruckgegeben> .
@@ -3896,7 +3928,6 @@
 <urn:kanonik:library:process:4.7> archimate:association <urn:kanonik:library:process:4.7:R1> .
 <urn:kanonik:library:process:4.7> archimate:association <urn:kanonik:library:process:4.7:R2> .
 <urn:kanonik:library:process:4.7> archimate:association <urn:kanonik:library:process:4.7:R3> .
-<urn:kanonik:library:process:4.7:A1> archimate:association <urn:kanonik:library:concept:ausleihe> .
 <urn:kanonik:library:process:4.7:R1> archimate:association <urn:kanonik:library:concept:abgelaufene-vormerkung> .
 <urn:kanonik:library:process:4.7:R1> archimate:association <urn:kanonik:library:concept:ausleihe> .
 <urn:kanonik:library:process:4.7:R1> archimate:association <urn:kanonik:library:concept:leserprofil> .
@@ -3965,6 +3996,7 @@
 <urn:kanonik:library:process:5.2:R5> archimate:association <urn:kanonik:library:concept:ausleihe> .
 <urn:kanonik:library:process:5.2:R5> archimate:association <urn:kanonik:library:concept:exemplar> .
 <urn:kanonik:library:process:5.2:R5> archimate:association <urn:kanonik:library:process:5.2:E3> .
+<urn:kanonik:library:process:5.2:R5> archimate:association <urn:kanonik:library:role:ausleihe> .
 <urn:kanonik:library:req:4.1:A1:T1> archimate:association <urn:kanonik:library:concept:exemplar> .
 <urn:kanonik:library:req:4.1:A1:T1> archimate:association <urn:kanonik:library:concept:katalog> .
 <urn:kanonik:library:req:4.1:A1:T1> archimate:association <urn:kanonik:library:role:leser> .
@@ -4093,11 +4125,11 @@
 <urn:kanonik:library:req:5.2:A3:Z1> archimate:association <urn:kanonik:library:concept:prasenzexemplar> .
 <urn:kanonik:library:req:5.2:A3:Z1> archimate:association <urn:kanonik:library:process:5.2:R2> .
 <urn:kanonik:library:req:5.2:A3:Z1> archimate:association <urn:kanonik:library:process:5.2:R3> .
-<urn:kanonik:library:req:5.2:A4:Z1> archimate:association <urn:kanonik:library:concept:ausleihe> .
 <urn:kanonik:library:req:5.2:A4:Z1> archimate:association <urn:kanonik:library:concept:exemplar-aufgenommen> .
 <urn:kanonik:library:req:5.2:A4:Z1> archimate:association <urn:kanonik:library:concept:katalog> .
 <urn:kanonik:library:req:5.2:A4:Z1> archimate:association <urn:kanonik:library:process:5.2:R4> .
 <urn:kanonik:library:req:5.2:A4:Z1> archimate:association <urn:kanonik:library:process:5.2:R5> .
+<urn:kanonik:library:req:5.2:A4:Z1> archimate:association <urn:kanonik:library:role:ausleihe> .
 <urn:kanonik:library:req:A-4.1-1> archimate:association <urn:kanonik:library:concept:exemplar> .
 <urn:kanonik:library:req:A-4.1-1> archimate:association <urn:kanonik:library:concept:vormerkung> .
 <urn:kanonik:library:req:A-4.1-2> archimate:association <urn:kanonik:library:concept:prasenzexemplar> .
@@ -4170,7 +4202,9 @@
 <urn:kanonik:library:req:A-9-1> archimate:association <urn:kanonik:library:concept:ausleihe> .
 <urn:kanonik:library:req:A-9-2> archimate:association <urn:kanonik:library:concept:leserprofil> .
 <urn:kanonik:library:req:A-9-2> archimate:association <urn:kanonik:library:concept:tagesliste> .
+<urn:kanonik:library:role:ausleihe> archimate:association <urn:kanonik:library:concept:ausleihe> .
 <urn:kanonik:library:role:bibliothek-system> archimate:association <urn:kanonik:library:role:bibliothek> .
+<urn:kanonik:library:role:tagesliste> archimate:association <urn:kanonik:library:concept:tagesliste> .
 <urn:kanonik:library:rule:R-1> archimate:association <urn:kanonik:library:concept:exemplar> .
 <urn:kanonik:library:rule:R-10> archimate:association <urn:kanonik:library:concept:buch> .
 <urn:kanonik:library:rule:R-10> archimate:association <urn:kanonik:library:concept:katalog> .
@@ -4205,16 +4239,14 @@
 <urn:kanonik:library:process:5.2> archimate:composition <urn:kanonik:library:process:5.2:A2> .
 <urn:kanonik:library:process:5.2> archimate:composition <urn:kanonik:library:process:5.2:A3> .
 <urn:kanonik:library:process:5.2> archimate:composition <urn:kanonik:library:process:5.2:A4> .
-<urn:kanonik:library:concept:katalog> archimate:flow <urn:kanonik:library:concept:ausleihe> .
 <urn:kanonik:library:process:4.1:A2> archimate:flow <urn:kanonik:library:role:bibliothek-system> .
 <urn:kanonik:library:process:4.3:A3> archimate:flow <urn:kanonik:library:role:leser> .
 <urn:kanonik:library:process:4.5:A2> archimate:flow <urn:kanonik:library:role:leser> .
-<urn:kanonik:library:process:5.2:A4> archimate:flow <urn:kanonik:library:concept:ausleihe> .
+<urn:kanonik:library:process:5.2:A4> archimate:flow <urn:kanonik:library:role:ausleihe> .
 <urn:kanonik:library:concept:bestand> archimate:realization <urn:kanonik:library:am:ex:4-1:dienst:ubernahme-der-vormerkung> .
 <urn:kanonik:library:concept:katalog> archimate:realization <urn:kanonik:library:am:ex:4-1:dienst:anzeige-der-vorhandenen-exemplare> .
 <urn:kanonik:library:concept:katalog> archimate:realization <urn:kanonik:library:am:ex:5-1:dienst:aufnahme-eines-buches-in-den-katalog> .
 <urn:kanonik:library:concept:katalog> archimate:realization <urn:kanonik:library:am:ex:5-2:dienst:aufnahme-von-exemplaren> .
-<urn:kanonik:library:concept:tagesliste> archimate:realization <urn:kanonik:library:am:ex:4-1:dienst:aufnahme-befristeter-vormerkungen-mit-ablaufdatum> .
 <urn:kanonik:library:process:4.1:A1> archimate:realization <urn:kanonik:library:req:4.1:A1:T1> .
 <urn:kanonik:library:process:4.1:A2> archimate:realization <urn:kanonik:library:req:4.1:A2:T1> .
 <urn:kanonik:library:process:4.1:A5> archimate:realization <urn:kanonik:library:req:4.1:A5:Z1> .
@@ -4249,26 +4281,24 @@
 <urn:kanonik:library:am:ex:4-4:dienst:meldung-abgelaufener-befristeter-vormerkungen> archimate:serving <urn:kanonik:library:role:bibliothek-system> .
 <urn:kanonik:library:am:ex:5-1:dienst:aufnahme-eines-buches-in-den-katalog> archimate:serving <urn:kanonik:library:role:bibliotheksmitarbeiter> .
 <urn:kanonik:library:am:ex:5-2:dienst:aufnahme-von-exemplaren> archimate:serving <urn:kanonik:library:concept:katalog> .
-<urn:kanonik:library:concept:ausleihe> archimate:serving <urn:kanonik:library:process:5.2> .
 <urn:kanonik:library:concept:bestand> archimate:serving <urn:kanonik:library:process:4.1> .
 <urn:kanonik:library:concept:katalog> archimate:serving <urn:kanonik:library:process:5.2> .
-<urn:kanonik:library:concept:tagesliste> archimate:serving <urn:kanonik:library:process:4.1> .
 <urn:kanonik:library:process:4.1:A3> archimate:serving <urn:kanonik:library:concept:bestand> .
-<urn:kanonik:library:process:4.1:A4> archimate:serving <urn:kanonik:library:concept:tagesliste> .
+<urn:kanonik:library:process:4.1:A4> archimate:serving <urn:kanonik:library:role:tagesliste> .
 <urn:kanonik:library:process:4.1:A5> archimate:serving <urn:kanonik:library:role:bibliothek-system> .
 <urn:kanonik:library:process:5.2:A1> archimate:serving <urn:kanonik:library:concept:katalog> .
 <urn:kanonik:library:process:5.2:A2> archimate:serving <urn:kanonik:library:concept:katalog> .
 <urn:kanonik:library:process:5.2:A3> archimate:serving <urn:kanonik:library:concept:katalog> .
 <urn:kanonik:library:process:5.2:A4> archimate:serving <urn:kanonik:library:concept:katalog> .
+<urn:kanonik:library:role:ausleihe> archimate:serving <urn:kanonik:library:process:5.2> .
 <urn:kanonik:library:role:bibliothek-system> archimate:serving <urn:kanonik:library:process:4.1> .
 <urn:kanonik:library:role:bibliothek-system> archimate:serving <urn:kanonik:library:process:4.4> .
 <urn:kanonik:library:role:bibliothek-system> archimate:serving <urn:kanonik:library:process:4.5> .
+<urn:kanonik:library:role:tagesliste> archimate:serving <urn:kanonik:library:process:4.1> .
 <urn:kanonik:library:concept:abgelaufene-vormerkung> archimate:specialization <urn:kanonik:library:concept:vormerkung> .
 <urn:kanonik:library:concept:ausleihbares-exemplar> archimate:specialization <urn:kanonik:library:concept:exemplar> .
 <urn:kanonik:library:concept:befristete-vormerkung> archimate:specialization <urn:kanonik:library:concept:vormerkung> .
-<urn:kanonik:library:concept:buch-aufgenommen> archimate:specialization <urn:kanonik:library:concept:buch> .
 <urn:kanonik:library:concept:prasenzexemplar> archimate:specialization <urn:kanonik:library:concept:exemplar> .
-<urn:kanonik:library:concept:preis> archimate:specialization <urn:kanonik:library:concept:buch> .
 <urn:kanonik:library:concept:stornierte-vormerkung> archimate:specialization <urn:kanonik:library:concept:vormerkung> .
 <urn:kanonik:library:concept:stornierung-gescheitert> archimate:specialization <urn:kanonik:library:concept:vormerkung> .
 <urn:kanonik:library:concept:titel> archimate:specialization <urn:kanonik:library:concept:buch> .

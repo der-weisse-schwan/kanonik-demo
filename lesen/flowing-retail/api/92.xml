@@ -564,11 +564,33 @@
   va:status "extracted" ;
   va:domain <urn:kanonik:flowing-retail:am:domain:d-auftrag> .
 
+<urn:kanonik:flowing-retail:event:bestellung-abgeschlossen> a archimate:BusinessObject ;
+  archimate:name "Bestellung abgeschlossen"@de ;
+  rdfs:label "Bestellung abgeschlossen"@de ;
+  dct:type archimate-skos:BusinessObject ;
+  archimate:identifier "fr_fachkonzept:event:bestellung-abgeschlossen" ;
+  va:layer "Business" ;
+  va:aspect "PassiveStructure" ;
+  va:origin "graph" ;
+  va:status "extracted" ;
+  va:domain <urn:kanonik:flowing-retail:am:domain:d-auftrag> .
+
 <urn:kanonik:flowing-retail:concept:bestellung-aufgegeben> a archimate:BusinessObject ;
   archimate:name "Bestellung aufgegeben"@de ;
   rdfs:label "Bestellung aufgegeben"@de ;
   dct:type archimate-skos:BusinessObject ;
   archimate:identifier "fr_fachkonzept:concept:bestellung-aufgegeben" ;
+  va:layer "Business" ;
+  va:aspect "PassiveStructure" ;
+  va:origin "graph" ;
+  va:status "extracted" ;
+  va:domain <urn:kanonik:flowing-retail:am:domain:d-auftrag> .
+
+<urn:kanonik:flowing-retail:event:bestellung-aufgegeben> a archimate:BusinessObject ;
+  archimate:name "Bestellung aufgegeben"@de ;
+  rdfs:label "Bestellung aufgegeben"@de ;
+  dct:type archimate-skos:BusinessObject ;
+  archimate:identifier "fr_fachkonzept:event:bestellung-aufgegeben" ;
   va:layer "Business" ;
   va:aspect "PassiveStructure" ;
   va:origin "graph" ;
@@ -592,6 +614,17 @@
   rdfs:label "Bestellung storniert"@de ;
   dct:type archimate-skos:BusinessObject ;
   archimate:identifier "fr_fachkonzept:concept:bestellung-storniert" ;
+  va:layer "Business" ;
+  va:aspect "PassiveStructure" ;
+  va:origin "graph" ;
+  va:status "extracted" ;
+  va:domain <urn:kanonik:flowing-retail:am:domain:d-auftrag> .
+
+<urn:kanonik:flowing-retail:event:bestellung-storniert> a archimate:BusinessObject ;
+  archimate:name "Bestellung storniert"@de ;
+  rdfs:label "Bestellung storniert"@de ;
+  dct:type archimate-skos:BusinessObject ;
+  archimate:identifier "fr_fachkonzept:event:bestellung-storniert" ;
   va:layer "Business" ;
   va:aspect "PassiveStructure" ;
   va:origin "graph" ;
@@ -995,18 +1028,6 @@
   va:status "extracted" ;
   va:domain <urn:kanonik:flowing-retail:am:domain:d-auftrag> .
 
-<urn:kanonik:flowing-retail:concept:zahlung> a archimate:BusinessObject ;
-  archimate:name "Zahlung"@de ;
-  rdfs:label "Zahlung"@de ;
-  dct:type archimate-skos:BusinessObject ;
-  archimate:identifier "fr_fachkonzept:concept:zahlung" ;
-  va:layer "Business" ;
-  va:aspect "PassiveStructure" ;
-  va:origin "graph" ;
-  va:status "extracted" ;
-  archimate:documentation "Einziehen des Bestellwerts beim Kunden; besteht aus der Verrechnung mit dem Kundenguthaben und gegebenenfalls einer Kreditkartenbelastung."@de ;
-  va:alias "Payment"@de .
-
 <urn:kanonik:flowing-retail:concept:zahlung-eingegangen> a archimate:BusinessObject ;
   archimate:name "Zahlung eingegangen"@de ;
   rdfs:label "Zahlung eingegangen"@de ;
@@ -1016,20 +1037,19 @@
   va:aspect "PassiveStructure" ;
   va:origin "graph" ;
   va:status "extracted" ;
-  archimate:documentation "Meldung der Zahlung, dass der Betrag vollständig eingezogen wurde."@de ;
-  va:domain <urn:kanonik:flowing-retail:am:domain:d-auftrag> ;
+  archimate:documentation "Möglicher Abschluss der Zahlung"@de ;
   va:domain <urn:kanonik:flowing-retail:am:domain:d-zahlung> .
 
-<urn:kanonik:flowing-retail:concept:zahlung-einziehen> a archimate:BusinessObject ;
-  archimate:name "Zahlung einziehen"@de ;
-  rdfs:label "Zahlung einziehen"@de ;
+<urn:kanonik:flowing-retail:event:zahlung-eingegangen> a archimate:BusinessObject ;
+  archimate:name "Zahlung eingegangen"@de ;
+  rdfs:label "Zahlung eingegangen"@de ;
   dct:type archimate-skos:BusinessObject ;
-  archimate:identifier "fr_fachkonzept:concept:zahlung-einziehen" ;
+  archimate:identifier "fr_fachkonzept:event:zahlung-eingegangen" ;
   va:layer "Business" ;
   va:aspect "PassiveStructure" ;
   va:origin "graph" ;
   va:status "extracted" ;
-  archimate:documentation "Kommando, mit dem die Auftragsabwicklung bei der Zahlung den Bestellwert anfordert."@de ;
+  archimate:documentation "Meldung der Zahlung, dass der Betrag vollständig eingezogen wurde."@de ;
   va:domain <urn:kanonik:flowing-retail:am:domain:d-auftrag> ;
   va:domain <urn:kanonik:flowing-retail:am:domain:d-zahlung> .
 
@@ -1043,6 +1063,32 @@
   va:origin "graph" ;
   va:status "extracted" ;
   archimate:documentation "Möglicher Abschluss der Zahlung"@de ;
+  va:domain <urn:kanonik:flowing-retail:am:domain:d-zahlung> .
+
+<urn:kanonik:flowing-retail:event:zahlung-gescheitert> a archimate:BusinessObject ;
+  archimate:name "Zahlung gescheitert"@de ;
+  rdfs:label "Zahlung gescheitert"@de ;
+  dct:type archimate-skos:BusinessObject ;
+  archimate:identifier "fr_fachkonzept:event:zahlung-gescheitert" ;
+  va:layer "Business" ;
+  va:aspect "PassiveStructure" ;
+  va:origin "graph" ;
+  va:status "extracted" ;
+  va:domain <urn:kanonik:flowing-retail:am:domain:d-auftrag> ;
+  va:domain <urn:kanonik:flowing-retail:am:domain:d-zahlung> .
+
+<urn:kanonik:flowing-retail:concept:zahlungsanforderung> a archimate:BusinessObject ;
+  archimate:name "Zahlungsanforderung"@de ;
+  rdfs:label "Zahlungsanforderung"@de ;
+  dct:type archimate-skos:BusinessObject ;
+  archimate:identifier "fr_fachkonzept:concept:zahlungsanforderung" ;
+  va:layer "Business" ;
+  va:aspect "PassiveStructure" ;
+  va:origin "graph" ;
+  va:status "extracted" ;
+  archimate:documentation "Auftrag der Auftragsabwicklung an die Zahlung, einen Betrag für eine Bestellung einzuziehen."@de ;
+  va:alias "Retrieve Payment Command"@de ;
+  va:alias "Zahlung einziehen"@de ;
   va:domain <urn:kanonik:flowing-retail:am:domain:d-auftrag> ;
   va:domain <urn:kanonik:flowing-retail:am:domain:d-zahlung> .
 
@@ -1719,6 +1765,7 @@
   va:aspect "ActiveStructure" ;
   va:origin "graph" ;
   va:status "extracted" ;
+  archimate:documentation "zieht den Bestellwert ein (Teilprozess Zahlung)"@de ;
   va:domain <urn:kanonik:flowing-retail:am:domain:d-auftrag> ;
   va:domain <urn:kanonik:flowing-retail:am:domain:d-zahlung> .
 
@@ -3637,14 +3684,14 @@
 <urn:kanonik:flowing-retail:process:4.1:A2> archimate:access <urn:kanonik:flowing-retail:concept:vorgangsnummer> .
 <urn:kanonik:flowing-retail:process:4.1:A3> archimate:access <urn:kanonik:flowing-retail:concept:bestellposition> .
 <urn:kanonik:flowing-retail:process:4.1:A3> archimate:access <urn:kanonik:flowing-retail:concept:bestellung> .
-<urn:kanonik:flowing-retail:process:4.1:A3> archimate:access <urn:kanonik:flowing-retail:concept:bestellung-aufgegeben> .
 <urn:kanonik:flowing-retail:process:4.1:A3> archimate:access <urn:kanonik:flowing-retail:concept:lieferadresse> .
+<urn:kanonik:flowing-retail:process:4.1:A3> archimate:access <urn:kanonik:flowing-retail:event:bestellung-aufgegeben> .
 <urn:kanonik:flowing-retail:process:4.1:A4> archimate:access <urn:kanonik:flowing-retail:concept:bestellung> .
 <urn:kanonik:flowing-retail:process:4.1:A4> archimate:access <urn:kanonik:flowing-retail:concept:bestellung> .
 <urn:kanonik:flowing-retail:process:4.1:A5> archimate:access <urn:kanonik:flowing-retail:concept:bestellung> .
 <urn:kanonik:flowing-retail:process:4.1:A5> archimate:access <urn:kanonik:flowing-retail:concept:hauptprozess> .
 <urn:kanonik:flowing-retail:process:4.1:A6> archimate:access <urn:kanonik:flowing-retail:concept:vorgangsnummer> .
-<urn:kanonik:flowing-retail:process:4.1:E1> archimate:access <urn:kanonik:flowing-retail:concept:bestellung-aufgegeben> .
+<urn:kanonik:flowing-retail:process:4.1:E1> archimate:access <urn:kanonik:flowing-retail:event:bestellung-aufgegeben> .
 <urn:kanonik:flowing-retail:process:4.2:A1> archimate:access <urn:kanonik:flowing-retail:concept:bestand> .
 <urn:kanonik:flowing-retail:process:4.2:A1> archimate:access <urn:kanonik:flowing-retail:concept:bestellposition> .
 <urn:kanonik:flowing-retail:process:4.2:A1> archimate:access <urn:kanonik:flowing-retail:concept:reservierung> .
@@ -3657,15 +3704,15 @@
 <urn:kanonik:flowing-retail:process:4.3:A1> archimate:access <urn:kanonik:flowing-retail:concept:bestellnummer> .
 <urn:kanonik:flowing-retail:process:4.3:A1> archimate:access <urn:kanonik:flowing-retail:concept:betrag> .
 <urn:kanonik:flowing-retail:process:4.3:A1> archimate:access <urn:kanonik:flowing-retail:concept:grund> .
-<urn:kanonik:flowing-retail:process:4.3:A1> archimate:access <urn:kanonik:flowing-retail:concept:zahlung-einziehen> .
+<urn:kanonik:flowing-retail:process:4.3:A1> archimate:access <urn:kanonik:flowing-retail:concept:zahlungsanforderung> .
 <urn:kanonik:flowing-retail:process:4.3:A2> archimate:access <urn:kanonik:flowing-retail:concept:korrelationsnummer> .
-<urn:kanonik:flowing-retail:process:4.3:A2> archimate:access <urn:kanonik:flowing-retail:concept:zahlung-eingegangen> .
+<urn:kanonik:flowing-retail:process:4.3:A2> archimate:access <urn:kanonik:flowing-retail:event:zahlung-eingegangen> .
 <urn:kanonik:flowing-retail:process:4.3:A3> archimate:access <urn:kanonik:flowing-retail:concept:bestellung-stornieren> .
-<urn:kanonik:flowing-retail:process:4.3:A3> archimate:access <urn:kanonik:flowing-retail:concept:zahlung-gescheitert> .
+<urn:kanonik:flowing-retail:process:4.3:A3> archimate:access <urn:kanonik:flowing-retail:event:zahlung-gescheitert> .
 <urn:kanonik:flowing-retail:process:4.3:A4> archimate:access <urn:kanonik:flowing-retail:concept:vorgang> .
 <urn:kanonik:flowing-retail:process:4.3:A4> archimate:access <urn:kanonik:flowing-retail:concept:vorgang> .
-<urn:kanonik:flowing-retail:process:4.3:E1> archimate:access <urn:kanonik:flowing-retail:concept:zahlung-eingegangen> .
-<urn:kanonik:flowing-retail:process:4.3:E2> archimate:access <urn:kanonik:flowing-retail:concept:zahlung-gescheitert> .
+<urn:kanonik:flowing-retail:process:4.3:E1> archimate:access <urn:kanonik:flowing-retail:event:zahlung-eingegangen> .
+<urn:kanonik:flowing-retail:process:4.3:E2> archimate:access <urn:kanonik:flowing-retail:event:zahlung-gescheitert> .
 <urn:kanonik:flowing-retail:process:4.4:A1> archimate:access <urn:kanonik:flowing-retail:concept:bestellposition> .
 <urn:kanonik:flowing-retail:process:4.4:A1> archimate:access <urn:kanonik:flowing-retail:concept:kommando-waren-kommissionieren> .
 <urn:kanonik:flowing-retail:process:4.4:A1> archimate:access <urn:kanonik:flowing-retail:concept:zahlungseingang> .
@@ -3687,8 +3734,8 @@
 <urn:kanonik:flowing-retail:process:4.5:A2> archimate:access <urn:kanonik:flowing-retail:concept:versandauftrag> .
 <urn:kanonik:flowing-retail:process:4.5:A3> archimate:access <urn:kanonik:flowing-retail:concept:sendung> .
 <urn:kanonik:flowing-retail:process:4.5:A3> archimate:access <urn:kanonik:flowing-retail:concept:sendung> .
-<urn:kanonik:flowing-retail:process:4.5:A4> archimate:access <urn:kanonik:flowing-retail:concept:bestellung-abgeschlossen> .
 <urn:kanonik:flowing-retail:process:4.5:A4> archimate:access <urn:kanonik:flowing-retail:concept:waren-versandt> .
+<urn:kanonik:flowing-retail:process:4.5:A4> archimate:access <urn:kanonik:flowing-retail:event:bestellung-abgeschlossen> .
 <urn:kanonik:flowing-retail:process:4.5:E1> archimate:access <urn:kanonik:flowing-retail:concept:kommissionierung> .
 <urn:kanonik:flowing-retail:process:4.5:E2> archimate:access <urn:kanonik:flowing-retail:concept:waren-versandt> .
 <urn:kanonik:flowing-retail:process:4.5:E3> archimate:access <urn:kanonik:flowing-retail:concept:hauptprozess> .
@@ -3698,10 +3745,10 @@
 <urn:kanonik:flowing-retail:process:4.6:A2> archimate:access <urn:kanonik:flowing-retail:concept:kundenguthaben> .
 <urn:kanonik:flowing-retail:process:4.6:A3> archimate:access <urn:kanonik:flowing-retail:concept:stornierung> .
 <urn:kanonik:flowing-retail:process:4.6:A3> archimate:access <urn:kanonik:flowing-retail:concept:stornierungsgrund> .
-<urn:kanonik:flowing-retail:process:4.6:A4> archimate:access <urn:kanonik:flowing-retail:concept:bestellung-storniert> .
-<urn:kanonik:flowing-retail:process:4.6:A4> archimate:access <urn:kanonik:flowing-retail:concept:bestellung-storniert> .
-<urn:kanonik:flowing-retail:process:4.6:E1> archimate:access <urn:kanonik:flowing-retail:concept:bestellung-storniert> .
-<urn:kanonik:flowing-retail:process:4.6:E2> archimate:access <urn:kanonik:flowing-retail:concept:bestellung-storniert> .
+<urn:kanonik:flowing-retail:process:4.6:A4> archimate:access <urn:kanonik:flowing-retail:event:bestellung-storniert> .
+<urn:kanonik:flowing-retail:process:4.6:A4> archimate:access <urn:kanonik:flowing-retail:event:bestellung-storniert> .
+<urn:kanonik:flowing-retail:process:4.6:E1> archimate:access <urn:kanonik:flowing-retail:event:bestellung-storniert> .
+<urn:kanonik:flowing-retail:process:4.6:E2> archimate:access <urn:kanonik:flowing-retail:event:bestellung-storniert> .
 <urn:kanonik:flowing-retail:process:4:E1> archimate:access <urn:kanonik:flowing-retail:concept:bestellung-aufgegeben> .
 <urn:kanonik:flowing-retail:process:4:E2> archimate:access <urn:kanonik:flowing-retail:concept:bestellung-abgeschlossen> .
 <urn:kanonik:flowing-retail:process:4:E3> archimate:access <urn:kanonik:flowing-retail:concept:bestellung-storniert> .
@@ -3726,13 +3773,13 @@
 <urn:kanonik:flowing-retail:process:5.3:A2> archimate:access <urn:kanonik:flowing-retail:concept:kreditkarte-aktualisiert> .
 <urn:kanonik:flowing-retail:process:5.3:A3> archimate:access <urn:kanonik:flowing-retail:concept:guthaben> .
 <urn:kanonik:flowing-retail:process:5.3:A3> archimate:access <urn:kanonik:flowing-retail:concept:guthaben> .
-<urn:kanonik:flowing-retail:process:5.3:A3> archimate:access <urn:kanonik:flowing-retail:concept:zahlung-gescheitert> .
+<urn:kanonik:flowing-retail:process:5.3:A3> archimate:access <urn:kanonik:flowing-retail:event:zahlung-gescheitert> .
 <urn:kanonik:flowing-retail:process:5.4:A1> archimate:access <urn:kanonik:flowing-retail:concept:bestellnummer> .
 <urn:kanonik:flowing-retail:process:5.4:A1> archimate:access <urn:kanonik:flowing-retail:concept:betrag> .
 <urn:kanonik:flowing-retail:process:5.4:A1> archimate:access <urn:kanonik:flowing-retail:concept:korrelationsnummer> .
-<urn:kanonik:flowing-retail:process:5.4:A1> archimate:access <urn:kanonik:flowing-retail:concept:zahlung-eingegangen> .
-<urn:kanonik:flowing-retail:process:5.4:E2> archimate:access <urn:kanonik:flowing-retail:concept:zahlung-eingegangen> .
-<urn:kanonik:flowing-retail:process:5:E1> archimate:access <urn:kanonik:flowing-retail:concept:zahlung-einziehen> .
+<urn:kanonik:flowing-retail:process:5.4:A1> archimate:access <urn:kanonik:flowing-retail:event:zahlung-eingegangen> .
+<urn:kanonik:flowing-retail:process:5.4:E2> archimate:access <urn:kanonik:flowing-retail:event:zahlung-eingegangen> .
+<urn:kanonik:flowing-retail:process:5:E1> archimate:access <urn:kanonik:flowing-retail:concept:zahlungsanforderung> .
 <urn:kanonik:flowing-retail:process:5:E2> archimate:access <urn:kanonik:flowing-retail:concept:zahlung-eingegangen> .
 <urn:kanonik:flowing-retail:process:5:E3> archimate:access <urn:kanonik:flowing-retail:concept:zahlung-gescheitert> .
 <urn:kanonik:flowing-retail:am:domain:d-auftrag> archimate:aggregation <urn:kanonik:flowing-retail:am:ex:4-1:anwendung:shop> .
@@ -3780,10 +3827,13 @@
 <urn:kanonik:flowing-retail:am:domain:d-auftrag> archimate:aggregation <urn:kanonik:flowing-retail:concept:vorgangsnummer> .
 <urn:kanonik:flowing-retail:am:domain:d-auftrag> archimate:aggregation <urn:kanonik:flowing-retail:concept:waren-kommissioniert> .
 <urn:kanonik:flowing-retail:am:domain:d-auftrag> archimate:aggregation <urn:kanonik:flowing-retail:concept:waren-versandt> .
-<urn:kanonik:flowing-retail:am:domain:d-auftrag> archimate:aggregation <urn:kanonik:flowing-retail:concept:zahlung-eingegangen> .
-<urn:kanonik:flowing-retail:am:domain:d-auftrag> archimate:aggregation <urn:kanonik:flowing-retail:concept:zahlung-einziehen> .
-<urn:kanonik:flowing-retail:am:domain:d-auftrag> archimate:aggregation <urn:kanonik:flowing-retail:concept:zahlung-gescheitert> .
+<urn:kanonik:flowing-retail:am:domain:d-auftrag> archimate:aggregation <urn:kanonik:flowing-retail:concept:zahlungsanforderung> .
 <urn:kanonik:flowing-retail:am:domain:d-auftrag> archimate:aggregation <urn:kanonik:flowing-retail:concept:zahlungseingang> .
+<urn:kanonik:flowing-retail:am:domain:d-auftrag> archimate:aggregation <urn:kanonik:flowing-retail:event:bestellung-abgeschlossen> .
+<urn:kanonik:flowing-retail:am:domain:d-auftrag> archimate:aggregation <urn:kanonik:flowing-retail:event:bestellung-aufgegeben> .
+<urn:kanonik:flowing-retail:am:domain:d-auftrag> archimate:aggregation <urn:kanonik:flowing-retail:event:bestellung-storniert> .
+<urn:kanonik:flowing-retail:am:domain:d-auftrag> archimate:aggregation <urn:kanonik:flowing-retail:event:zahlung-eingegangen> .
+<urn:kanonik:flowing-retail:am:domain:d-auftrag> archimate:aggregation <urn:kanonik:flowing-retail:event:zahlung-gescheitert> .
 <urn:kanonik:flowing-retail:am:domain:d-auftrag> archimate:aggregation <urn:kanonik:flowing-retail:process:4> .
 <urn:kanonik:flowing-retail:am:domain:d-auftrag> archimate:aggregation <urn:kanonik:flowing-retail:process:4.1> .
 <urn:kanonik:flowing-retail:am:domain:d-auftrag> archimate:aggregation <urn:kanonik:flowing-retail:process:4.1:A1> .
@@ -3912,8 +3962,10 @@
 <urn:kanonik:flowing-retail:am:domain:d-zahlung> archimate:aggregation <urn:kanonik:flowing-retail:concept:transaktionsnummer> .
 <urn:kanonik:flowing-retail:am:domain:d-zahlung> archimate:aggregation <urn:kanonik:flowing-retail:concept:verrechnetes-guthaben> .
 <urn:kanonik:flowing-retail:am:domain:d-zahlung> archimate:aggregation <urn:kanonik:flowing-retail:concept:zahlung-eingegangen> .
-<urn:kanonik:flowing-retail:am:domain:d-zahlung> archimate:aggregation <urn:kanonik:flowing-retail:concept:zahlung-einziehen> .
 <urn:kanonik:flowing-retail:am:domain:d-zahlung> archimate:aggregation <urn:kanonik:flowing-retail:concept:zahlung-gescheitert> .
+<urn:kanonik:flowing-retail:am:domain:d-zahlung> archimate:aggregation <urn:kanonik:flowing-retail:concept:zahlungsanforderung> .
+<urn:kanonik:flowing-retail:am:domain:d-zahlung> archimate:aggregation <urn:kanonik:flowing-retail:event:zahlung-eingegangen> .
+<urn:kanonik:flowing-retail:am:domain:d-zahlung> archimate:aggregation <urn:kanonik:flowing-retail:event:zahlung-gescheitert> .
 <urn:kanonik:flowing-retail:am:domain:d-zahlung> archimate:aggregation <urn:kanonik:flowing-retail:process:5> .
 <urn:kanonik:flowing-retail:am:domain:d-zahlung> archimate:aggregation <urn:kanonik:flowing-retail:process:5.1> .
 <urn:kanonik:flowing-retail:am:domain:d-zahlung> archimate:aggregation <urn:kanonik:flowing-retail:process:5.1:A1> .
@@ -4012,8 +4064,8 @@
 <urn:kanonik:flowing-retail:process:4.1:R2> archimate:association <urn:kanonik:flowing-retail:process:4.1:A2> .
 <urn:kanonik:flowing-retail:process:4.1:R2> archimate:association <urn:kanonik:flowing-retail:role:shop-system> .
 <urn:kanonik:flowing-retail:process:4.1:R3> archimate:association <urn:kanonik:flowing-retail:concept:bestellposition> .
-<urn:kanonik:flowing-retail:process:4.1:R3> archimate:association <urn:kanonik:flowing-retail:concept:bestellung-aufgegeben> .
 <urn:kanonik:flowing-retail:process:4.1:R3> archimate:association <urn:kanonik:flowing-retail:concept:lieferadresse> .
+<urn:kanonik:flowing-retail:process:4.1:R3> archimate:association <urn:kanonik:flowing-retail:event:bestellung-aufgegeben> .
 <urn:kanonik:flowing-retail:process:4.1:R3> archimate:association <urn:kanonik:flowing-retail:process:4.1:A3> .
 <urn:kanonik:flowing-retail:process:4.1:R3> archimate:association <urn:kanonik:flowing-retail:process:4.1:E1> .
 <urn:kanonik:flowing-retail:process:4.1:R3> archimate:association <urn:kanonik:flowing-retail:role:shop-system> .
@@ -4033,7 +4085,6 @@
 <urn:kanonik:flowing-retail:process:4.2:R1> archimate:association <urn:kanonik:flowing-retail:concept:bestand> .
 <urn:kanonik:flowing-retail:process:4.2:R1> archimate:association <urn:kanonik:flowing-retail:concept:bestellposition> .
 <urn:kanonik:flowing-retail:process:4.2:R1> archimate:association <urn:kanonik:flowing-retail:concept:reservierung> .
-<urn:kanonik:flowing-retail:process:4.2:R1> archimate:association <urn:kanonik:flowing-retail:concept:zahlung> .
 <urn:kanonik:flowing-retail:process:4.2:R1> archimate:association <urn:kanonik:flowing-retail:process:4.2:A1> .
 <urn:kanonik:flowing-retail:process:4.2:R1> archimate:association <urn:kanonik:flowing-retail:role:lager> .
 <urn:kanonik:flowing-retail:process:4.2:R2> archimate:association <urn:kanonik:flowing-retail:concept:benachrichtigung-des-kunden> .
@@ -4061,23 +4112,23 @@
 <urn:kanonik:flowing-retail:process:4.3:R1> archimate:association <urn:kanonik:flowing-retail:concept:bestellwert> .
 <urn:kanonik:flowing-retail:process:4.3:R1> archimate:association <urn:kanonik:flowing-retail:concept:betrag> .
 <urn:kanonik:flowing-retail:process:4.3:R1> archimate:association <urn:kanonik:flowing-retail:concept:grund> .
-<urn:kanonik:flowing-retail:process:4.3:R1> archimate:association <urn:kanonik:flowing-retail:concept:zahlung-einziehen> .
+<urn:kanonik:flowing-retail:process:4.3:R1> archimate:association <urn:kanonik:flowing-retail:concept:zahlungsanforderung> .
 <urn:kanonik:flowing-retail:process:4.3:R1> archimate:association <urn:kanonik:flowing-retail:process:4.3:A1> .
 <urn:kanonik:flowing-retail:process:4.3:R1> archimate:association <urn:kanonik:flowing-retail:role:auftragsabwicklung> .
 <urn:kanonik:flowing-retail:process:4.3:R2> archimate:association <urn:kanonik:flowing-retail:concept:korrelationsnummer> .
-<urn:kanonik:flowing-retail:process:4.3:R2> archimate:association <urn:kanonik:flowing-retail:concept:zahlung-eingegangen> .
+<urn:kanonik:flowing-retail:process:4.3:R2> archimate:association <urn:kanonik:flowing-retail:event:zahlung-eingegangen> .
 <urn:kanonik:flowing-retail:process:4.3:R2> archimate:association <urn:kanonik:flowing-retail:process:4.3:A2> .
 <urn:kanonik:flowing-retail:process:4.3:R2> archimate:association <urn:kanonik:flowing-retail:process:4.3:E1> .
 <urn:kanonik:flowing-retail:process:4.3:R2> archimate:association <urn:kanonik:flowing-retail:role:auftragsabwicklung> .
 <urn:kanonik:flowing-retail:process:4.3:R3> archimate:association <urn:kanonik:flowing-retail:concept:bestellung> .
 <urn:kanonik:flowing-retail:process:4.3:R3> archimate:association <urn:kanonik:flowing-retail:concept:bestellung-stornieren> .
-<urn:kanonik:flowing-retail:process:4.3:R3> archimate:association <urn:kanonik:flowing-retail:concept:zahlung-gescheitert> .
+<urn:kanonik:flowing-retail:process:4.3:R3> archimate:association <urn:kanonik:flowing-retail:event:zahlung-gescheitert> .
 <urn:kanonik:flowing-retail:process:4.3:R3> archimate:association <urn:kanonik:flowing-retail:process:4.3:A3> .
 <urn:kanonik:flowing-retail:process:4.3:R3> archimate:association <urn:kanonik:flowing-retail:process:4.3:E2> .
 <urn:kanonik:flowing-retail:process:4.3:R3> archimate:association <urn:kanonik:flowing-retail:role:auftragsabwicklung> .
 <urn:kanonik:flowing-retail:process:4.3:R4> archimate:association <urn:kanonik:flowing-retail:concept:vorgang> .
-<urn:kanonik:flowing-retail:process:4.3:R4> archimate:association <urn:kanonik:flowing-retail:concept:zahlung-eingegangen> .
-<urn:kanonik:flowing-retail:process:4.3:R4> archimate:association <urn:kanonik:flowing-retail:concept:zahlung-gescheitert> .
+<urn:kanonik:flowing-retail:process:4.3:R4> archimate:association <urn:kanonik:flowing-retail:event:zahlung-eingegangen> .
+<urn:kanonik:flowing-retail:process:4.3:R4> archimate:association <urn:kanonik:flowing-retail:event:zahlung-gescheitert> .
 <urn:kanonik:flowing-retail:process:4.3:R4> archimate:association <urn:kanonik:flowing-retail:process:4.3:A4> .
 <urn:kanonik:flowing-retail:process:4.3:R4> archimate:association <urn:kanonik:flowing-retail:process:4.3:E3> .
 <urn:kanonik:flowing-retail:process:4.3:R4> archimate:association <urn:kanonik:flowing-retail:role:sachbearbeiter> .
@@ -4124,8 +4175,8 @@
 <urn:kanonik:flowing-retail:process:4.5:R2> archimate:association <urn:kanonik:flowing-retail:process:4.5:A3> .
 <urn:kanonik:flowing-retail:process:4.5:R2> archimate:association <urn:kanonik:flowing-retail:process:4.5:E2> .
 <urn:kanonik:flowing-retail:process:4.5:R2> archimate:association <urn:kanonik:flowing-retail:role:versand> .
-<urn:kanonik:flowing-retail:process:4.5:R3> archimate:association <urn:kanonik:flowing-retail:concept:bestellung-abgeschlossen> .
 <urn:kanonik:flowing-retail:process:4.5:R3> archimate:association <urn:kanonik:flowing-retail:concept:hauptprozess> .
+<urn:kanonik:flowing-retail:process:4.5:R3> archimate:association <urn:kanonik:flowing-retail:event:bestellung-abgeschlossen> .
 <urn:kanonik:flowing-retail:process:4.5:R3> archimate:association <urn:kanonik:flowing-retail:process:4.5:A4> .
 <urn:kanonik:flowing-retail:process:4.5:R3> archimate:association <urn:kanonik:flowing-retail:process:4.5:E3> .
 <urn:kanonik:flowing-retail:process:4.5:R3> archimate:association <urn:kanonik:flowing-retail:role:auftragsabwicklung> .
@@ -4146,7 +4197,7 @@
 <urn:kanonik:flowing-retail:process:4.6:R3> archimate:association <urn:kanonik:flowing-retail:concept:stornierung> .
 <urn:kanonik:flowing-retail:process:4.6:R3> archimate:association <urn:kanonik:flowing-retail:concept:stornierungsgrund> .
 <urn:kanonik:flowing-retail:process:4.6:R3> archimate:association <urn:kanonik:flowing-retail:process:4.6:A3> .
-<urn:kanonik:flowing-retail:process:4.6:R4> archimate:association <urn:kanonik:flowing-retail:concept:bestellung-storniert> .
+<urn:kanonik:flowing-retail:process:4.6:R4> archimate:association <urn:kanonik:flowing-retail:event:bestellung-storniert> .
 <urn:kanonik:flowing-retail:process:4.6:R4> archimate:association <urn:kanonik:flowing-retail:process:4.6:A4> .
 <urn:kanonik:flowing-retail:process:4.6:R4> archimate:association <urn:kanonik:flowing-retail:process:4.6:E2> .
 <urn:kanonik:flowing-retail:process:4.6:R4> archimate:association <urn:kanonik:flowing-retail:role:auftragsabwicklung> .
@@ -4181,13 +4232,11 @@
 <urn:kanonik:flowing-retail:process:5.1:R2> archimate:association <urn:kanonik:flowing-retail:process:5.1:A2> .
 <urn:kanonik:flowing-retail:process:5.1:R2> archimate:association <urn:kanonik:flowing-retail:role:zahlung> .
 <urn:kanonik:flowing-retail:process:5.1:R3> archimate:association <urn:kanonik:flowing-retail:concept:kundenguthaben-verrechnet> .
-<urn:kanonik:flowing-retail:process:5.1:R3> archimate:association <urn:kanonik:flowing-retail:concept:zahlung> .
 <urn:kanonik:flowing-retail:process:5.1:R3> archimate:association <urn:kanonik:flowing-retail:process:5.1:A3> .
 <urn:kanonik:flowing-retail:process:5.1:R3> archimate:association <urn:kanonik:flowing-retail:process:5.1:E1> .
 <urn:kanonik:flowing-retail:process:5.1:R3> archimate:association <urn:kanonik:flowing-retail:role:zahlung> .
 <urn:kanonik:flowing-retail:process:5.1:R4> archimate:association <urn:kanonik:flowing-retail:concept:restbetrag> .
 <urn:kanonik:flowing-retail:process:5.1:R4> archimate:association <urn:kanonik:flowing-retail:concept:vollstandige-zahlung> .
-<urn:kanonik:flowing-retail:process:5.1:R4> archimate:association <urn:kanonik:flowing-retail:concept:zahlung> .
 <urn:kanonik:flowing-retail:process:5.1:R4> archimate:association <urn:kanonik:flowing-retail:process:5.1:E2> .
 <urn:kanonik:flowing-retail:process:5.1:R4> archimate:association <urn:kanonik:flowing-retail:role:zahlung> .
 <urn:kanonik:flowing-retail:process:5.2> archimate:association <urn:kanonik:flowing-retail:process:5.2:E1> .
@@ -4220,15 +4269,13 @@
 <urn:kanonik:flowing-retail:process:5.3:R2> archimate:association <urn:kanonik:flowing-retail:process:5.3:A2> .
 <urn:kanonik:flowing-retail:process:5.3:R2> archimate:association <urn:kanonik:flowing-retail:role:kunde> .
 <urn:kanonik:flowing-retail:process:5.3:R3> archimate:association <urn:kanonik:flowing-retail:concept:kreditkartendaten> .
-<urn:kanonik:flowing-retail:process:5.3:R3> archimate:association <urn:kanonik:flowing-retail:concept:zahlung> .
-<urn:kanonik:flowing-retail:process:5.3:R3> archimate:association <urn:kanonik:flowing-retail:concept:zahlung-gescheitert> .
+<urn:kanonik:flowing-retail:process:5.3:R3> archimate:association <urn:kanonik:flowing-retail:event:zahlung-gescheitert> .
 <urn:kanonik:flowing-retail:process:5.3:R3> archimate:association <urn:kanonik:flowing-retail:role:zahlung> .
 <urn:kanonik:flowing-retail:process:5.3:R4> archimate:association <urn:kanonik:flowing-retail:concept:guthaben> .
 <urn:kanonik:flowing-retail:process:5.3:R4> archimate:association <urn:kanonik:flowing-retail:process:5.3:A3> .
 <urn:kanonik:flowing-retail:process:5.3:R4> archimate:association <urn:kanonik:flowing-retail:role:zahlung> .
 <urn:kanonik:flowing-retail:process:5.3:R5> archimate:association <urn:kanonik:flowing-retail:concept:belastung> .
-<urn:kanonik:flowing-retail:process:5.3:R5> archimate:association <urn:kanonik:flowing-retail:concept:zahlung> .
-<urn:kanonik:flowing-retail:process:5.3:R5> archimate:association <urn:kanonik:flowing-retail:concept:zahlung-gescheitert> .
+<urn:kanonik:flowing-retail:process:5.3:R5> archimate:association <urn:kanonik:flowing-retail:event:zahlung-gescheitert> .
 <urn:kanonik:flowing-retail:process:5.3:R5> archimate:association <urn:kanonik:flowing-retail:process:5.3:A2> .
 <urn:kanonik:flowing-retail:process:5.3:R5> archimate:association <urn:kanonik:flowing-retail:role:zahlung> .
 <urn:kanonik:flowing-retail:process:5.4> archimate:association <urn:kanonik:flowing-retail:process:5.4:E1> .
@@ -4237,17 +4284,14 @@
 <urn:kanonik:flowing-retail:process:5.4:R1> archimate:association <urn:kanonik:flowing-retail:concept:bestellnummer> .
 <urn:kanonik:flowing-retail:process:5.4:R1> archimate:association <urn:kanonik:flowing-retail:concept:betrag> .
 <urn:kanonik:flowing-retail:process:5.4:R1> archimate:association <urn:kanonik:flowing-retail:concept:korrelationsnummer> .
-<urn:kanonik:flowing-retail:process:5.4:R1> archimate:association <urn:kanonik:flowing-retail:concept:zahlung> .
-<urn:kanonik:flowing-retail:process:5.4:R1> archimate:association <urn:kanonik:flowing-retail:concept:zahlung-eingegangen> .
+<urn:kanonik:flowing-retail:process:5.4:R1> archimate:association <urn:kanonik:flowing-retail:event:zahlung-eingegangen> .
 <urn:kanonik:flowing-retail:process:5.4:R1> archimate:association <urn:kanonik:flowing-retail:process:5.4:A1> .
 <urn:kanonik:flowing-retail:process:5.4:R1> archimate:association <urn:kanonik:flowing-retail:process:5.4:E1> .
 <urn:kanonik:flowing-retail:process:5.4:R1> archimate:association <urn:kanonik:flowing-retail:process:5.4:E2> .
 <urn:kanonik:flowing-retail:process:5.4:R1> archimate:association <urn:kanonik:flowing-retail:role:zahlung> .
-<urn:kanonik:flowing-retail:process:5:R1> archimate:association <urn:kanonik:flowing-retail:concept:zahlung> .
-<urn:kanonik:flowing-retail:process:5:R1> archimate:association <urn:kanonik:flowing-retail:concept:zahlung-einziehen> .
+<urn:kanonik:flowing-retail:process:5:R1> archimate:association <urn:kanonik:flowing-retail:concept:zahlungsanforderung> .
 <urn:kanonik:flowing-retail:process:5:R1> archimate:association <urn:kanonik:flowing-retail:process:5:E1> .
 <urn:kanonik:flowing-retail:process:5:R1> archimate:association <urn:kanonik:flowing-retail:role:zahlung> .
-<urn:kanonik:flowing-retail:process:5:R2> archimate:association <urn:kanonik:flowing-retail:concept:zahlung> .
 <urn:kanonik:flowing-retail:process:5:R2> archimate:association <urn:kanonik:flowing-retail:concept:zahlung-eingegangen> .
 <urn:kanonik:flowing-retail:process:5:R2> archimate:association <urn:kanonik:flowing-retail:concept:zahlung-gescheitert> .
 <urn:kanonik:flowing-retail:process:5:R2> archimate:association <urn:kanonik:flowing-retail:process:5:E2> .
@@ -4303,7 +4347,7 @@
 <urn:kanonik:flowing-retail:req:4.3:A1:Z1> archimate:association <urn:kanonik:flowing-retail:concept:bestellnummer> .
 <urn:kanonik:flowing-retail:req:4.3:A1:Z1> archimate:association <urn:kanonik:flowing-retail:concept:betrag> .
 <urn:kanonik:flowing-retail:req:4.3:A1:Z1> archimate:association <urn:kanonik:flowing-retail:concept:grund> .
-<urn:kanonik:flowing-retail:req:4.3:A1:Z1> archimate:association <urn:kanonik:flowing-retail:concept:zahlung-einziehen> .
+<urn:kanonik:flowing-retail:req:4.3:A1:Z1> archimate:association <urn:kanonik:flowing-retail:concept:zahlungsanforderung> .
 <urn:kanonik:flowing-retail:req:4.3:A1:Z1> archimate:association <urn:kanonik:flowing-retail:process:4.3:R1> .
 <urn:kanonik:flowing-retail:req:4.3:A1:Z1> archimate:association <urn:kanonik:flowing-retail:role:auftragsabwicklung> .
 <urn:kanonik:flowing-retail:req:4.3:A1:Z1> archimate:association <urn:kanonik:flowing-retail:role:zahlung> .
@@ -4398,7 +4442,6 @@
 <urn:kanonik:flowing-retail:req:A-4.1-3> archimate:association <urn:kanonik:flowing-retail:concept:bestellung> .
 <urn:kanonik:flowing-retail:req:A-4.1-4> archimate:association <urn:kanonik:flowing-retail:concept:bestellung> .
 <urn:kanonik:flowing-retail:req:A-4.1-5> archimate:association <urn:kanonik:flowing-retail:concept:vorgangsnummer> .
-<urn:kanonik:flowing-retail:req:A-4.2-1> archimate:association <urn:kanonik:flowing-retail:concept:zahlung> .
 <urn:kanonik:flowing-retail:req:A-4.2-2> archimate:association <urn:kanonik:flowing-retail:concept:bestellposition> .
 <urn:kanonik:flowing-retail:req:A-4.2-2> archimate:association <urn:kanonik:flowing-retail:concept:bestellung> .
 <urn:kanonik:flowing-retail:req:A-4.2-3> archimate:association <urn:kanonik:flowing-retail:concept:bestellung> .
@@ -4406,12 +4449,8 @@
 <urn:kanonik:flowing-retail:req:A-4.3-1> archimate:association <urn:kanonik:flowing-retail:concept:bestellnummer> .
 <urn:kanonik:flowing-retail:req:A-4.3-1> archimate:association <urn:kanonik:flowing-retail:concept:bestellung> .
 <urn:kanonik:flowing-retail:req:A-4.3-1> archimate:association <urn:kanonik:flowing-retail:concept:bestellwert> .
-<urn:kanonik:flowing-retail:req:A-4.3-1> archimate:association <urn:kanonik:flowing-retail:concept:zahlung> .
 <urn:kanonik:flowing-retail:req:A-4.3-2> archimate:association <urn:kanonik:flowing-retail:concept:korrelationsnummer> .
-<urn:kanonik:flowing-retail:req:A-4.3-2> archimate:association <urn:kanonik:flowing-retail:concept:zahlung> .
 <urn:kanonik:flowing-retail:req:A-4.3-3> archimate:association <urn:kanonik:flowing-retail:concept:bestellung> .
-<urn:kanonik:flowing-retail:req:A-4.3-3> archimate:association <urn:kanonik:flowing-retail:concept:zahlung> .
-<urn:kanonik:flowing-retail:req:A-4.3-4> archimate:association <urn:kanonik:flowing-retail:concept:zahlung> .
 <urn:kanonik:flowing-retail:req:A-4.4-2> archimate:association <urn:kanonik:flowing-retail:concept:artikel> .
 <urn:kanonik:flowing-retail:req:A-4.4-2> archimate:association <urn:kanonik:flowing-retail:concept:kommissionierauftrag> .
 <urn:kanonik:flowing-retail:req:A-4.5-1> archimate:association <urn:kanonik:flowing-retail:concept:kommissionierung> .
@@ -4423,23 +4462,16 @@
 <urn:kanonik:flowing-retail:req:A-5.1-1> archimate:association <urn:kanonik:flowing-retail:concept:kundenguthaben> .
 <urn:kanonik:flowing-retail:req:A-5.1-2> archimate:association <urn:kanonik:flowing-retail:concept:restbetrag> .
 <urn:kanonik:flowing-retail:req:A-5.1-3> archimate:association <urn:kanonik:flowing-retail:concept:kundenguthaben> .
-<urn:kanonik:flowing-retail:req:A-5.1-3> archimate:association <urn:kanonik:flowing-retail:concept:zahlung> .
 <urn:kanonik:flowing-retail:req:A-5.1-4> archimate:association <urn:kanonik:flowing-retail:concept:restbetrag> .
-<urn:kanonik:flowing-retail:req:A-5.1-4> archimate:association <urn:kanonik:flowing-retail:concept:zahlung> .
 <urn:kanonik:flowing-retail:req:A-5.2-1> archimate:association <urn:kanonik:flowing-retail:concept:restbetrag> .
 <urn:kanonik:flowing-retail:req:A-5.2-2> archimate:association <urn:kanonik:flowing-retail:concept:transaktionsnummer> .
-<urn:kanonik:flowing-retail:req:A-5.3-3> archimate:association <urn:kanonik:flowing-retail:concept:zahlung> .
-<urn:kanonik:flowing-retail:req:A-5.3-4> archimate:association <urn:kanonik:flowing-retail:concept:zahlung> .
 <urn:kanonik:flowing-retail:req:A-5.4-1> archimate:association <urn:kanonik:flowing-retail:concept:bestellnummer> .
 <urn:kanonik:flowing-retail:req:A-5.4-1> archimate:association <urn:kanonik:flowing-retail:concept:korrelationsnummer> .
-<urn:kanonik:flowing-retail:req:A-5.4-1> archimate:association <urn:kanonik:flowing-retail:concept:zahlung> .
 <urn:kanonik:flowing-retail:req:A-7-2> archimate:association <urn:kanonik:flowing-retail:concept:vorgangsnummer> .
 <urn:kanonik:flowing-retail:req:A-8-1> archimate:association <urn:kanonik:flowing-retail:concept:bestellnummer> .
 <urn:kanonik:flowing-retail:req:A-8-2> archimate:association <urn:kanonik:flowing-retail:concept:bestellung> .
 <urn:kanonik:flowing-retail:req:A-9-2> archimate:association <urn:kanonik:flowing-retail:concept:bestellung> .
 <urn:kanonik:flowing-retail:req:A-9-2> archimate:association <urn:kanonik:flowing-retail:concept:vorgangsnummer> .
-<urn:kanonik:flowing-retail:req:A-9-3> archimate:association <urn:kanonik:flowing-retail:concept:zahlung> .
-<urn:kanonik:flowing-retail:role:zahlung> archimate:association <urn:kanonik:flowing-retail:concept:zahlung> .
 <urn:kanonik:flowing-retail:rule:R-1> archimate:association <urn:kanonik:flowing-retail:concept:bestellposition> .
 <urn:kanonik:flowing-retail:rule:R-1> archimate:association <urn:kanonik:flowing-retail:concept:bestellung> .
 <urn:kanonik:flowing-retail:rule:R-10> archimate:association <urn:kanonik:flowing-retail:concept:bestellung> .
@@ -4590,15 +4622,8 @@
 <urn:kanonik:flowing-retail:role:zahlung> archimate:serving <urn:kanonik:flowing-retail:process:5.3> .
 <urn:kanonik:flowing-retail:role:zahlung> archimate:serving <urn:kanonik:flowing-retail:process:5.4> .
 <urn:kanonik:flowing-retail:concept:ablauf-der-reservierung> archimate:specialization <urn:kanonik:flowing-retail:concept:reservierung> .
-<urn:kanonik:flowing-retail:concept:bestellung-abgeschlossen> archimate:specialization <urn:kanonik:flowing-retail:concept:bestellung> .
-<urn:kanonik:flowing-retail:concept:bestellung-aufgegeben> archimate:specialization <urn:kanonik:flowing-retail:concept:bestellung> .
-<urn:kanonik:flowing-retail:concept:bestellung-storniert> archimate:specialization <urn:kanonik:flowing-retail:concept:bestellung> .
 <urn:kanonik:flowing-retail:concept:sendung-ubergeben> archimate:specialization <urn:kanonik:flowing-retail:concept:sendung> .
 <urn:kanonik:flowing-retail:concept:verrechnetes-guthaben> archimate:specialization <urn:kanonik:flowing-retail:concept:kundenguthaben> .
-<urn:kanonik:flowing-retail:concept:vollstandige-zahlung> archimate:specialization <urn:kanonik:flowing-retail:concept:zahlung> .
-<urn:kanonik:flowing-retail:concept:zahlung-eingegangen> archimate:specialization <urn:kanonik:flowing-retail:concept:zahlung> .
-<urn:kanonik:flowing-retail:concept:zahlung-einziehen> archimate:specialization <urn:kanonik:flowing-retail:concept:zahlung> .
-<urn:kanonik:flowing-retail:concept:zahlung-gescheitert> archimate:specialization <urn:kanonik:flowing-retail:concept:zahlung> .
 <urn:kanonik:flowing-retail:process:4.1:A1> archimate:triggering <urn:kanonik:flowing-retail:process:4.1:A2> .
 <urn:kanonik:flowing-retail:process:4.1:A3> archimate:triggering <urn:kanonik:flowing-retail:process:4.1:E1> .
 <urn:kanonik:flowing-retail:process:4.1:A4> archimate:triggering <urn:kanonik:flowing-retail:process:4.1:A5> .

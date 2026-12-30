@@ -42,7 +42,7 @@
   document.addEventListener("DOMContentLoaded", () => {
     const z = document.getElementById("design-wahl");
     let sp = "de";
-    try { sp = localStorage.getItem("kanonik.lang") || localStorage.getItem("curator.lang") || document.documentElement.lang || "de"; } catch { /* privat */ }
+    try { sp = window.KANONIK_SEITEN_SPRACHE || localStorage.getItem("kanonik.lang") || localStorage.getItem("curator.lang") || document.documentElement.lang || "de"; } catch { /* privat */ }
     const en = { titel: "Appearance", kern: "KERN (UX standard of the public administration)", klassisch: "Kanonik (classic)" };
     if (z && !z.querySelector("select")) z.append(window.kanonikDesign.wahl(String(sp).startsWith("en") ? en : undefined));
     for (const el of document.querySelectorAll("[data-logo]")) {

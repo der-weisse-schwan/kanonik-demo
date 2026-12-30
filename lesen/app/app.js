@@ -5,11 +5,30 @@
 const LANGS = { de: "Deutsch", en: "English" };
 const I18N = { lang: "de", dict: {} };
 function pickLang() {
+  // eigene Wahl des Curators, sonst die der übrigen Oberflächen (Portal, Job-Steuerung), sonst der Browser
   let v = null;
-  try { v = localStorage.getItem("curator.lang"); } catch { /* privater Modus */ }
+  try { v = localStorage.getItem("curator.lang") || localStorage.getItem("kanonik.lang"); } catch { /* privater Modus */ }
   if (v && LANGS[v]) return v;
   return (navigator.language || "de").toLowerCase().startsWith("de") ? "de" : "en";
 }
+// Sprache dieser Seite für die gemeinsamen Skripte (Handbuch, Domänenwahl, Design) – Befund 27.12.2026: Curator auf
+// Englisch, Handbuch-Knopf und Handbuch auf Deutsch, weil diese kanonik.lang lasen
+window.KANONIK_SEITEN_SPRACHE = pickLang();
+// SA1: Sprache an den Server mitschicken (Kopfzeile X-Kanonik-Sprache) – er übersetzt seine Texte (Annahmen, Lücken,
+// Belege, Widgets) nach dem gemeinsamen Katalog; nur für Anfragen an denselben Server
+(function () {
+  const orig = window.fetch.bind(window);
+  window.fetch = (u, o) => {
+    const sp = window.KANONIK_SEITEN_SPRACHE;
+    const fremd = typeof u === "string" && /^https?:/i.test(u) && !u.startsWith(location.origin);
+    if (sp !== "en" || fremd) return orig(u, o);
+    const opts = { ...(o || {}) };
+    const h = new Headers(opts.headers || (u instanceof Request ? u.headers : undefined));
+    h.set("X-Kanonik-Sprache", sp);
+    opts.headers = h;
+    return orig(u, opts);
+  };
+})();
 async function loadLang() {
   I18N.lang = pickLang();
   document.documentElement.lang = I18N.lang;
@@ -54,6 +73,7 @@ function localizeConfig(cfg) {
   for (const lt of Object.values((rel.links || {}).types || {})) { lt.title = L(lt.title); if (lt.inverse) lt.inverse = L(lt.inverse); }
   for (const ml of Object.values(rel.method_labels || {})) { ml.title = L(ml.title); ml.hint = L(ml.hint); }
   for (const k of Object.keys(rel.rel_titles || {})) rel.rel_titles[k] = L(rel.rel_titles[k]);
+  for (const k of Object.keys(rel.mm_titles || {})) rel.mm_titles[k] = L(rel.mm_titles[k]);
   for (const tg of Object.values(rel.retype || {})) for (const k of Object.keys(tg)) tg[k] = L(tg[k]);
   return cfg;
 }
@@ -107,7 +127,8 @@ function fmtVal(v) {
 }
 function toast(msg, isError = false) {
   const box = $("toast");
-  box.textContent = msg;
+  // SA1 (Befund 29.12.2026, Job-Steuerung): auch Meldungen ohne t() nach dem Katalog
+  box.textContent = typeof msg === "string" ? t(msg) : msg;
   box.className = "toast" + (isError ? " error" : "");
   box.hidden = false;
   clearTimeout(toast._t);
@@ -165,6 +186,13 @@ function showTransitiv(tr) {
       h("button", { type: "button", class: "small link", onclick: () => { box.hidden = true; } }, t("Schließen")))].filter(Boolean));
   box.hidden = false;
 }
+// Rechts steht noch der geöffnete Knoten, links wurde entschieden (z. B. „Alle angezeigten bestätigen“ in den
+// Beziehungsvorschlägen): Knoten neu laden, sonst bleiben Status, offene Zuordnungen und Historie stehen und weitere
+// Klicks entscheiden auf altem Stand (explorativer Test 25.12.2026). Nicht bei ungespeicherten Änderungen.
+function knotenAuffrischen() {
+  if (state.node && $("detail").dataset.maske === "knoten" && state.nodeVer !== (state.dataVer || 0) && !isDirty())
+    openNode(state.node.id, { force: true, push: false, label: state.node.type ? null : state.node.label });
+}
 let listRefreshTimer = null;
 function scheduleListRefresh() {
   clearTimeout(listRefreshTimer);
@@ -172,6 +200,7 @@ function scheduleListRefresh() {
     loadAbbr();
     if (state.tab === "nodes" && state.results) search(false, { keep: true });
     else if (state.tab === "props" && state.proposals) searchProposals(false, { keep: true });
+    if (state.tab !== "nodes") knotenAuffrischen();      // im Reiter Knoten frischen die Aktionen selbst auf
   }, 350);
 }
 async function apiRaw(path, opts) {
@@ -473,9 +502,12 @@ function zuAnsicht(tab, kat, push = true) {
   if (kat && KAT[tab]) state[KAT[tab]] = kat;
   if (state.tab !== tab) setTab(tab);
   else if (kat && tab === "gap") renderGaps(kat);
-  else if (kat && tab === "dec") renderDecisions(kat);
+  else if (tab === "dec") { if (decVeraltet()) loadDecisions(); else renderDecisions(kat || state.decCat || "geaendert"); }   // auch ohne Kategorie (Klick auf den Reiter nach einem Knoten)
   else if (kat && tab === "src") renderSources(kat);
 }
+// Entscheidungen seit dem Laden geändert (explorativer Test 25.12.2026: Zähler und Sammelentscheidungen veraltet, bis
+// man die Seite neu lud) – dann neu laden statt die gespeicherte Liste zu zeigen
+function decVeraltet() { return !state.dec || state.decVer !== (state.dataVer || 0); }
 
 // ------------------------------------------------------------------ Knoten
 function nodeHash(id, label) {
@@ -655,6 +687,33 @@ function updateButtons() {
   $("btn-verify").textContent = dirty ? t("Speichern und verifizieren") : t("Als verifiziert markieren");
 }
 
+// Metatyp der Kernontologie (K12): Abzeichen mit Oberklasse, Quelle und Sicherheit; ändern im Feld „Metatyp“
+const METATYP_QUELLE = () => ({ kategorie: t("aus der Kategorie der Extraktion"), code: t("aus dem Code-Namen"),
+  definition: t("aus der Definition"), benennung: t("aus der Benennung"), rolle: t("aus der Rolle, die auf den Begriff verweist"),
+  ereignis_und_zustand: t("Ereignis zu einem Zustand gleicher Benennung"), kuration: t("von Hand gesetzt"),
+  abbildung: t("aus der Art des Modellelements (DDD, ArchiMate, Schnittstelle)"), ddd: t("aus dem Domänenmodell (abgeleitetes Element)"),
+  realisierung: t("aus dem Element, das den Begriff umsetzt") });
+function metatypTitel(id) {
+  const k = ((state.config || {}).kern || {})[id];
+  return k ? (I18N.lang === "en" ? k.en || k.de : k.de || k.en) || id : id;
+}
+// Metatyp eines Nachbarn bzw. eines Endes eines Vorschlags (Wunsch des Anwenders 27.12.2026: Vorschläge leichter
+// verstehen – „Payment (Verfahren) setzt …“), klein; beim Zeigen mit Oberklasse
+function metatypMini(mt) {
+  const k = ((state.config || {}).kern || {})[mt] || {};
+  const ober = k.oberklasse && k.oberklasse !== mt ? metatypTitel(k.oberklasse) : null;
+  return h("span", { class: "pill metatyp mini", title: [t("Metatyp der Kernontologie"), ober].filter(Boolean).join(" · "),
+    text: metatypTitel(mt) });
+}
+function metatypPill(p) {
+  if (!p || !p.metatyp) return null;
+  const k = ((state.config || {}).kern || {})[p.metatyp] || {};
+  const ober = k.oberklasse && k.oberklasse !== p.metatyp ? metatypTitel(k.oberklasse) : null;
+  const titel = [t("Metatyp der Kernontologie"), METATYP_QUELLE()[p.metatypQuelle] || p.metatypQuelle,
+    p.metatypSicherheit ? t("Sicherheit: {s}", { s: p.metatypSicherheit }) : null].filter(Boolean).join(" · ");
+  return h("span", { class: `pill metatyp${p.metatypQuelle === "kuration" ? " metatyp-kuratiert" : ""}`, title: titel,
+    text: t("Metatyp: {m}", { m: metatypTitel(p.metatyp) }) + (ober ? ` (${ober})` : "") });
+}
 function renderDetail() {
   $("detail").dataset.maske = "knoten";                 // Handbuch: passendes Kapitel (handbuch.js)
   const n = state.node;
@@ -686,6 +745,7 @@ function renderDetail() {
       title: (n.onto_class.direct ? t("Klasse der Fachontologie") : t("Klasse der Fachontologie (über Oberbegriffe abgeleitet)")) + " – " + t("in der Ontologie zeigen"),
       text: t("Klasse: {c}", { c: n.onto_class.title }) + (n.onto_class.direct ? "" : " ~") }) : null,
     sichtPill(n.sicht && n.sicht.sicht, n.sicht && n.sicht.quelle),
+    metatypPill(n.props),
     readOnlyNode ? null : h("span", { text: t("Version {rev}", { rev: n.rev }) }),
     state.config.readonly ? null : basisButton({ art: "knoten", id: n.id, title: ttl(n) }, t("diesen Knoten als Grundlage einer anderen Entscheidung merken")),
     decisionInfo(n.entscheidung)];
@@ -728,7 +788,7 @@ function renderDetail() {
   // nur lesen
   const ro = n.readonly.filter((k) => !["curationRev"].includes(k));
   parts.push(h("details", { class: readOnlyNode ? "card" : "card nur-alle", open: readOnlyNode }, h("summary", { text: readOnlyNode ? t("Eigenschaften ({n})", { n: ro.length }) : viewer ? t("Weitere Eigenschaften ({n})", { n: ro.length }) : t("Weitere Eigenschaften (nur lesen, {n})", { n: ro.length }) }),
-    h("table", { class: "props" }, h("tbody", {}, ...ro.map((k) => h("tr", {}, h("td", { text: k }), h("td", { text: fmtVal(n.props[k]) })))))));
+    h("table", { class: "props" }, h("tbody", {}, ...ro.map((k) => h("tr", {}, h("td", { text: propName(k), title: k }), h("td", { text: propWert(k, n.props[k]) })))))));
 
   // Regeln: Formen (SHACL, BPMN, ODRL) und Testfälle
   if (n.labels.includes("Rule")) parts.push(readinessCard(n), ruleFormsCard(n));
@@ -1035,11 +1095,18 @@ function elementsCard(n) {
       const items = rs.filter((r) => fsel.get(key(r)));
       if (!de.value.trim() || !items.length) { updForm(); de.focus(); return; }
       let res;
-      try { res = await api("api/concept/create", { method: "POST", body: JSON.stringify({ label: de.value.trim(), label_en: en.value.trim() || null,
-        broader: bro.checked ? n.id : null, related: rel.checked && relId ? relId : null, user,
+      const senden = (vorhanden) => api("api/concept/create", { method: "POST", body: JSON.stringify({ label: de.value.trim(), label_en: en.value.trim() || null,
+        broader: bro.checked ? n.id : null, related: rel.checked && relId ? relId : null, user, vorhanden,
         items: items.map((r) => ({ start: r.curate.start, type: r.curate.type, end: r.curate.end, start_label: r.curate.start_label || null })),
-        comment: ($("comment") || {}).value || t("eigener Begriff für Feldgruppe {g}", { g }) }) }); }
-      catch (e) { toast(e.message, true); return; }
+        comment: ($("comment") || {}).value || t("eigener Begriff für Feldgruppe {g}", { g }) }) });
+      try { res = await senden(false); }
+      catch (e) {
+        // Benennung gibt es schon (explorativer Test 25.12.2026): nicht still vermischen, sondern fragen
+        const schon = e.body && String(e.body.key || (e.body.detail || {}).key || "").startsWith("Begriff „{label}“ gibt es schon");
+        if (!schon) { toast(e.message, true); return; }
+        if (!window.confirm(e.message + "\n\n" + t("Die Elemente diesem vorhandenen Begriff zuordnen? (Abbrechen: Benennung ändern)"))) { de.focus(); return; }
+        try { res = await senden(true); } catch (e2) { toast(e2.message, true); return; }
+      }
       toast((res.created ? t("Begriff „{b}“ angelegt", { b: de.value.trim() }) : t("Begriff „{b}“ gab es schon", { b: de.value.trim() }))
         + " · " + t("{d} Datenelemente umgehängt", { d: res.moved })
         + (res.failed.length ? t(", {f} nicht möglich (inzwischen geändert?)", { f: res.failed.length }) : ""), res.failed.length > 0);
@@ -1436,7 +1503,8 @@ function nodeLink(ref, opts = {}) {
   return h("span", { class: "node-link" },
     h("a", { class: "link", href: refHash(ref), title: [ttlHint(ref), ref.label, ref.id].filter(Boolean).join(" · "), onclick: here },
       ref.editable && !typ ? null : h("span", { class: "pill type mini", text: ref.label || "" }), abbrify(txt), docBadge(ref)),
-    typ && ref.subtitle ? h("span", { class: "muted small node-sub", text: ` ${ref.subtitle}` }) : null,
+    typ && ref.subtitle ? h("span", { class: "muted small node-sub", text: ` ${untertitel(ref.subtitle)}` }) : null,
+    (opts.typ || opts.metatyp) && ref.metatyp ? metatypMini(ref.metatyp) : null,
     h("a", { class: "new-win", href: refHash(ref), target: COMPARE_WIN, title: t("In eigenem Fenster öffnen (zum Vergleichen)"),
       "aria-label": t("In eigenem Fenster öffnen (zum Vergleichen)"),
       onclick: (e) => { e.preventDefault(); openWindow(ref); } }, "↗"));
@@ -1586,7 +1654,13 @@ function listenDocling() {
 const HERKUNFT_PROPS = ["herkunft", "herkunftDetail"];
 function herkunftTitle(k) {
   const a = (state.config.herkunft || {})[k];
-  return a ? (I18N.lang === "en" && a.en ? a.en : t(a.title)) : k;
+  return a ? (I18N.lang === "en" && a.en ? a.en : t(a.title)) : k === "unbekannt" ? t("unbekannt") : k;
+}
+// Angabe zum Verfahren eines Vorschlags („label_pattern · Score 0.80“): Kennungen der Verfahren als Titel (SA1)
+function detailText(d) {
+  if (!d) return d;
+  const ml = relCfg().method_labels || {};
+  return String(d).split(" · ").map((p) => (ml[p] ? methodInfo(p).title : p)).join(" · ");
 }
 function herkunftPills(hk, mini = false) {
   if (!hk || !hk.arten || !hk.arten.length) return null;
@@ -1594,7 +1668,7 @@ function herkunftPills(hk, mini = false) {
   return h("span", { class: `herkunft${mini ? " mini" : ""}` }, ...hk.arten.map((k) => {
     const a = cfg[k] || {};
     return h("span", { class: "pill hk", style: a.color ? `--hk:${a.color}` : null,
-      title: [t("Herkunft: {h}", { h: herkunftTitle(k) }), hk.detail, a.hint ? t(a.hint) : null].filter(Boolean).join("\n"),
+      title: [t("Herkunft: {h}", { h: herkunftTitle(k) }), detailText(hk.detail), a.hint ? t(a.hint) : null].filter(Boolean).join("\n"),
       text: herkunftTitle(k) });
   }));
 }
@@ -1618,13 +1692,19 @@ function viewsPill(o) {
       : t("Sicht: {a} ↔ {b}", { a: s(v[0]), b: s(v[1]) }),
     text: o.bridge ? t("Brücke {a} ↔ {b}", { a: s(v[0]), b: s(v[1]) }) : (v[0] === v[1] ? s(v[0]) : `${s(v[0])} ↔ ${s(v[1])}`) });
 }
+// wer zuletzt entschieden hat – bei einem Vorschlag war das die Rücknahme (explorativer Test 25.12.2026: nach
+// „Zurücksetzen“ wirkte der Name wie eine Bearbeitung des offenen Vorschlags)
+function wannWer(st, wer, wann) {
+  return (st || "candidate") === "candidate" ? t("zurückgesetzt von {u}, {ts}", { u: wer, ts: fmtTs(wann) }) : `${wer}, ${fmtTs(wann)}`;
+}
 function ontoPill(o) {
   if (!o || o.ok === null || o.ok === undefined) return viewsPill(o);
   const vt = (x) => (x ? (x === "fachlich" ? t("fachlich") : t("technisch")) : "?");   // ohne Klasse: Sicht des Knotens
   const cls = `${o.a_title || vt((o.views || [])[0])} ↔ ${o.b_title || vt((o.views || [])[1])}`;
   return [viewsPill(o), o.ok ? h("span", { class: "pill onto-ok", title: t("Fachontologie: {c} – {n}", { c: cls, n: o.note }), text: o.a === o.b ? o.a_title : cls })
     : h("span", { class: `pill ${o.sure ? "onto-bad" : "onto-maybe"}`, title: t("Fachontologie: {c} – {n}", { c: cls, n: o.note }) + (o.sure ? "" : t(" (Klasse über Oberbegriffe abgeleitet)")),
-      text: (o.sure ? t("gegen Ontologie: {c}", { c: cls }) : t("fraglich nach Ontologie: {c}", { c: cls })) })];
+      text: (o.sure ? t("gegen Ontologie: {c}", { c: cls }) : t("fraglich nach Ontologie: {c}", { c: cls })) }),
+    o.sure ? h("span", { class: "muted small", text: " " + t("(in den Beziehungsvorschlägen standardmäßig ausgeblendet)") }) : null];
 }
 // Kontext für das Umtypisieren in eine Brücke: Labels von Start und Ende, verschiedene Sichten (Ontologie bzw. Labels)
 function relCtx(n, r) {
@@ -1644,7 +1724,7 @@ function curateControls(curate, props, ctx = null) {
     score !== undefined && score !== null && score !== "" ? h("span", { class: "muted small", text: `Score ${Number(score).toFixed(2)}` }) : null,
     props.method ? h("span", { class: "muted small", title: [methodInfo(props.method).hint, props.evidence].filter(Boolean).join(" · "),
       text: methodInfo(props.method).title }) : null,
-    props.reviewedBy ? h("span", { class: "muted small", text: `${props.reviewedBy}, ${fmtTs(props.reviewedAt)}` }) : null);
+    props.reviewedBy ? h("span", { class: "muted small", text: wannWer(st, props.reviewedBy, props.reviewedAt) }) : null);
   const btn = (action, label, cls) => h("button", { type: "button", class: `small ${cls || ""}`,
     onclick: () => doRelAction(curate, action, status) }, label);
   if (linkTypes()[curate.type] && (st === "confirmed" || st === "source")) {
@@ -1691,31 +1771,131 @@ function relationCards(n) {
     }
     const byType = {};
     const lts = linkTypes();
-    for (const r of n.relations.filter((x) => x.group === g.id && !d.hiddenTypes.includes(x.type) && !RULE_LINK_TYPES.includes(x.type) && passesFilter(x.curate, x.props))) {
+    // schon in einer Tabelle oben (Pfad mit derselben Kante): nicht noch einmal einzeln (explorativer Test 25.12.2026:
+    // „Schnittstelle (6)“ zählte dieselben drei Zuordnungen doppelt)
+    const kante = (c) => c ? `${c.start}|${c.type}|${c.end}` : null;
+    const inTabelle = new Set(n.paths.filter((x) => x.group === g.id).flatMap((p) => p.rows.map((r) => kante(r.curate))).filter(Boolean));
+    for (const r of n.relations.filter((x) => x.group === g.id && !d.hiddenTypes.includes(x.type) && !RULE_LINK_TYPES.includes(x.type) && passesFilter(x.curate, x.props)
+      && !inTabelle.has(kante(x.curate)))) {
       const lt = lts[r.type];
-      const rt = (relCfg().rel_titles || {})[r.type];
-      const head = lt ? (lt.symmetric ? lt.title : (r.outgoing ? lt.title : lt.inverse)) + ` (${r.type})`
-        : `${r.outgoing ? "→" : "←"} ${rt ? `${rt} (${r.type})` : r.type}`;
+      const rt = (relCfg().rel_titles || {})[r.type] || (relCfg().mm_titles || {})[r.type];
+      // technischer Name nur im Tooltip (explorativer Test 25.12.2026: „(MEANS)“ im deutschen Text)
+      const head = lt ? (lt.symmetric ? lt.title : (r.outgoing ? lt.title : lt.inverse))
+        : `${r.outgoing ? "→" : "←"} ${rt || r.type}`;
       (byType[head] ||= []).push(r);
     }
     for (const [head, rs] of Object.entries(byType)) {
       count += rs.length;
-      blocks.push(h("div", { class: "rel-group" }, h("h3", { text: `${head} (${rs.length})` }),
+      blocks.push(h("div", { class: "rel-group" }, h("h3", { text: `${head} (${rs.length})`, title: [...new Set(rs.map((r) => r.type))].join(", ") }),
         h("ul", {}, ...rs.slice(0, max).map((r) => {
           const extra = r.curate ? "" : Object.entries(r.props || {}).filter(([k, v]) => v !== null && v !== "" && !(Array.isArray(v) && !v.length) && !HERKUNFT_PROPS.includes(k))
             .map(([k, v]) => `${k}: ${fmtVal(v)}`).join("; ");
-          return h("li", {}, nodeLink(r.other), extra ? h("span", { class: "muted small", text: `  (${extra})` }) : null,
+          return h("li", {}, nodeLink(r.other, { metatyp: true }), extra ? h("span", { class: "muted small", text: `  (${extra})` }) : null,
             curateControls(r.curate, r.props, relCtx(n, r)), r.curate && (r.props || {}).status === "candidate" ? ontoPill(r.onto) : null, herkunftPills(r.herkunft, true),
             decisionInfo(r.entscheidung));
         })),
         rs.length > max ? h("div", { class: "muted small", text: t("… {n} weitere", { n: rs.length - max }) }) : null));
     }
     const extra = g.id === "terms" ? termExtras(n) : [];
-    cards.push(h("details", { class: "card", open: (count > 0 && count <= 60) || (g.id === "terms" && extra.length > 0) },
-      h("summary", { text: `${g.title} (${count})` }), ...extra.slice(0, 1),
-      ...(blocks.length ? blocks : [h("div", { class: "muted", text: t("keine") })]), ...extra.slice(1)));
+    // Befund 28.12.2026: „(0)“ neben sichtbaren Benennungen und ein einzelnes „keine“ – mit Benennungen zählt der Titel
+    // ausdrücklich Beziehungen, die leere Rubrik hat eine Überschrift
+    const mitExtra = extra.length > 0;
+    const leer = mitExtra ? h("div", { class: "rel-group" }, h("h3", { text: t("Beziehungen") }), h("div", { class: "muted small", text: t("keine") }))
+      : h("div", { class: "muted", text: t("keine") });
+    cards.push(h("details", { class: "card", open: (count > 0 && count <= 60) || (g.id === "terms" && mitExtra) },
+      h("summary", { text: mitExtra ? `${g.title} (${tp(count, "1 Beziehung", "{n} Beziehungen")})` : `${g.title} (${count})` }), ...extra.slice(0, 1),
+      ...(blocks.length ? blocks : [leer]), ...extra.slice(1)));
   }
   return cards;
+}
+
+// Klartext eines Eigenschaftsnamens (Befund explorativ 28.12.2026: „id“, „name“, „nameEn“ in der Knotenansicht): Feld-
+// bezeichnung aus der Konfiguration eines beliebigen Knotentyps, sonst eine kleine Grundliste, sonst der Schlüssel
+const PROP_NAMEN = { id: { de: "Kennung", en: "Identifier" }, name: { de: "Name", en: "Name" }, nameDe: { de: "Name deutsch", en: "German name" },
+  nameEn: { de: "Name englisch", en: "English name" }, title: { de: "Titel", en: "Title" }, doc: { de: "Dokument", en: "Document" },
+  description: { de: "Beschreibung", en: "Description" }, status: { de: "Status", en: "Status" }, format: { de: "Format", en: "Format" },
+  xmlName: { de: "XML-Name", en: "XML name" }, chapter: { de: "Kapitel", en: "Chapter" }, lang: { de: "Sprache", en: "Language" },
+  // SA1: Namen der übrigen Eigenschaften (sonst erschien der Schlüssel, z. B. req_id, process_word)
+  "abbreviations": { de: "Abkürzungen", en: "Abbreviations" }, "actor": { de: "Ausführender", en: "Actor" }, "aggregate": { de: "Aggregat", en: "Aggregate" },
+  "aliases": { de: "Aliase", en: "Aliases" }, "altLabels": { de: "Synonyme", en: "Synonyms" }, "altLabelsEn": { de: "Synonyme englisch", en: "English synonyms" },
+  "amount": { de: "Menge", en: "Amount" }, "archimateAspect": { de: "ArchiMate-Aspekt", en: "ArchiMate aspect" }, "archimateDomains": { de: "ArchiMate-Domänen", en: "ArchiMate domains" },
+  "archimateLayer": { de: "ArchiMate-Schicht", en: "ArchiMate layer" }, "archimateType": { de: "ArchiMate-Typ", en: "ArchiMate type" }, "art": { de: "Art", en: "Kind" },
+  "attributeNames": { de: "Attributnamen", en: "Attribute names" }, "attributes": { de: "Attribute", en: "Attributes" }, "ausgeschlossen_wenn_eingang": { de: "ausgeschlossen bei Eingang", en: "excluded on input" },
+  "ausloeser": { de: "Auslöser", en: "Trigger" }, "automation": { de: "Automatisierung", en: "Automation" }, "base": { de: "Basis", en: "Base" },
+  "bereich": { de: "Bereich", en: "Area" }, "beschreibung": { de: "Beschreibung", en: "Description" }, "bezeichnungBeleg": { de: "Beleg der Benennung", en: "Evidence of the label" },
+  "blockId": { de: "Absatz", en: "Block" }, "block_id": { de: "Absatz", en: "Block" }, "braucht_eingang": { de: "braucht Eingang", en: "needs input" },
+  "calledProcess": { de: "aufgerufener Prozess", en: "Called process" }, "candidate": { de: "Kandidat", en: "Candidate" }, "categories": { de: "Kategorien", en: "Categories" },
+  "categoriesAbweichend": { de: "abweichende Kategorien", en: "Differing categories" }, "category": { de: "Kategorie", en: "Category" }, "chapterKind": { de: "Art des Kapitels", en: "Chapter kind" },
+  "chapterKindReason": { de: "Grund der Kapitelart", en: "Reason for the chapter kind" }, "chapters": { de: "Kapitel", en: "Chapters" }, "class": { de: "Klasse", en: "Class" },
+  "code": { de: "Code", en: "Code" }, "codelistCodes": { de: "Codes der Codeliste", en: "Code list codes" }, "codelists": { de: "Codelisten", en: "Code lists" },
+  "condition": { de: "Bedingung", en: "Condition" }, "conflict": { de: "Widerspruch", en: "Conflict" }, "consequence": { de: "Folge", en: "Consequence" },
+  "context": { de: "Kontext", en: "Context" }, "contextName": { de: "Name des Kontexts", en: "Context name" }, "counterparts": { de: "Gegenstellen", en: "Counterparts" },
+  "dddKind": { de: "DDD-Art", en: "DDD kind" }, "dddKindDe": { de: "DDD-Art (deutsch)", en: "DDD kind (German)" }, "dddProps": { de: "DDD-Eigenschaften", en: "DDD properties" },
+  "deadline": { de: "Frist", en: "Deadline" }, "definition": { de: "Definition", en: "Definition" }, "depth": { de: "Tiefe", en: "Depth" },
+  "direction": { de: "Richtung", en: "Direction" }, "documentation": { de: "Dokumentation", en: "Documentation" }, "elementId": { de: "Element", en: "Element" },
+  "elementType": { de: "Art des Elements", en: "Element type" }, "endpoint": { de: "Endpunkt", en: "Endpoint" }, "enumeration": { de: "Aufzählung", en: "Enumeration" },
+  "erzeugt": { de: "erzeugt", en: "generated" }, "erzeugung": { de: "Erzeugung", en: "Generation" }, "evidence_ratio": { de: "Anteil belegt", en: "Evidence ratio" },
+  "file": { de: "Datei", en: "File" }, "final": { de: "Endzustand", en: "Final" }, "finalOhneFolgebaustein": { de: "Ende ohne Folgebaustein", en: "End without following block" },
+  "functions": { de: "Funktionen", en: "Functions" }, "hasStructureJson": { de: "Struktur vorhanden", en: "Structure available" }, "herkunft": { de: "Herkunft", en: "Origin" },
+  "herkunftDetail": { de: "Herkunft (Einzelheiten)", en: "Origin (details)" }, "hiddenLabels": { de: "Aliase", en: "Aliases" }, "identity": { de: "Identität", en: "Identity" },
+  "implements": { de: "setzt um", en: "Implements" }, "interface_scope": { de: "Reichweite der Schnittstelle", en: "Interface scope" }, "job": { de: "Job-Typ", en: "Job type" },
+  "kapitel": { de: "Kapitel", en: "Chapter" }, "kind": { de: "Art", en: "Kind" }, "label": { de: "Benennung", en: "Label" },
+  "legalRefs": { de: "Rechtsgrundlagen", en: "Legal references" }, "legal_refs": { de: "Rechtsgrundlagen", en: "Legal references" }, "line": { de: "Zeile", en: "Line" },
+  "local_id": { de: "lokale Kennung", en: "Local identifier" }, "maxOccurs": { de: "höchstens", en: "Max. occurrences" }, "member": { de: "Element", en: "Member" },
+  "memberKind": { de: "Art des Elements", en: "Member kind" }, "mentionCount": { de: "Erwähnungen", en: "Mentions" }, "mep": { de: "Austauschmuster", en: "Exchange pattern" },
+  "message": { de: "Nachricht", en: "Message" }, "messageCodes": { de: "Codes der Nachricht", en: "Message codes" }, "messageCount": { de: "Nachrichten", en: "Messages" },
+  "metatyp": { de: "Metatyp", en: "Metatype" }, "metatypQuelle": { de: "Quelle des Metatyps", en: "Metatype source" }, "metatypSicherheit": { de: "Sicherheit des Metatyps", en: "Metatype confidence" },
+  "minOccurs": { de: "mindestens", en: "Min. occurrences" }, "mirror_of": { de: "Gegenstück zu", en: "Mirror of" }, "modal": { de: "Verbindlichkeit", en: "Obligation level" },
+  "modality": { de: "Modalität", en: "Modality" }, "model": { de: "Modell", en: "Model" }, "namespace": { de: "Namensraum", en: "Namespace" },
+  "notification": { de: "Mitteilung", en: "Notification" }, "number": { de: "Nummer", en: "Number" }, "nur_wenn_ausgang": { de: "nur bei Ausgang", en: "only on output" },
+  "object": { de: "Objekt", en: "Object" }, "occurrences": { de: "Vorkommen", en: "Occurrences" }, "open_issues": { de: "offene Punkte", en: "Open issues" },
+  "operation": { de: "Operation", en: "Operation" }, "optional": { de: "optional", en: "Optional" }, "optional_eingang": { de: "Eingang optional", en: "Optional input" },
+  "order": { de: "Reihenfolge", en: "Order" }, "origin": { de: "Herkunft", en: "Origin" }, "origins": { de: "Herkünfte", en: "Origins" },
+  "overrides": { de: "überschreibt", en: "Overrides" }, "path": { de: "Pfad", en: "Path" }, "patterns": { de: "Muster", en: "Patterns" },
+  "perspective": { de: "Perspektive", en: "Perspective" }, "prefLabel": { de: "Vorzugsbenennung", en: "Preferred label" }, "prefLabelEn": { de: "englisch", en: "English" },
+  "prefLabelSource": { de: "Quelle der Benennung", en: "Label source" }, "processId": { de: "Prozess", en: "Process" }, "process_word": { de: "Prozesswort", en: "Process word" },
+  "prompt_version": { de: "Prompt-Fassung", en: "Prompt version" }, "quelle": { de: "Quelle", en: "Source" }, "req_id": { de: "Anforderungskennung", en: "Requirement ID" },
+  "req_type": { de: "Anforderungsart", en: "Requirement type" }, "responseEmpty": { de: "leere Antwort", en: "Empty response" }, "responsibilities": { de: "Zuständigkeiten", en: "Responsibilities" },
+  "result": { de: "Ergebnis", en: "Result" }, "ruleCount": { de: "Regeln", en: "Rules" }, "rule_type": { de: "Regelart", en: "Rule type" },
+  "scopeNotes": { de: "Anmerkungen", en: "Scope notes" }, "searchText": { de: "Suchtext", en: "Search text" }, "section": { de: "Kapitel", en: "Section" },
+  "sendet": { de: "sendet", en: "Sends" }, "service": { de: "Dienst", en: "Service" }, "shaclChecks": { de: "SHACL-Prüfungen", en: "SHACL checks" },
+  "shaclReason": { de: "SHACL-Grund", en: "SHACL reason" }, "shaclShape": { de: "SHACL-Form", en: "SHACL shape" }, "shaclStatus": { de: "SHACL-Stand", en: "SHACL status" },
+  "sourceArchive": { de: "Quellarchiv", en: "Source archive" }, "sourceFile": { de: "Quelldatei", en: "Source file" }, "specArchive": { de: "Archiv der Spezifikation", en: "Specification archive" },
+  "specFile": { de: "Datei der Spezifikation", en: "Specification file" }, "specModel": { de: "Modell der Spezifikation", en: "Specification model" }, "specSha1": { de: "Prüfsumme der Spezifikation", en: "Specification checksum" },
+  "start": { de: "Start", en: "Start" }, "statement": { de: "Aussage", en: "Statement" }, "status_value": { de: "Statuswert", en: "Status value" },
+  "subdomain": { de: "Teildomäne", en: "Subdomain" }, "summary": { de: "Zusammenfassung", en: "Summary" }, "system": { de: "System", en: "System" },
+  "targetFormalisms": { de: "Zielformen", en: "Target formalisms" }, "template": { de: "Schablone", en: "Template" }, "terms": { de: "Begriffe", en: "Terms" },
+  "text": { de: "Text", en: "Text" }, "timer": { de: "Frist", en: "Timer" }, "trigger": { de: "Auslöser", en: "Trigger" },
+  "types": { de: "Typen", en: "Types" }, "url": { de: "Adresse", en: "URL" }, "urls": { de: "Adressen", en: "URLs" },
+  "va": { de: "VA", en: "VA" }, "varianten": { de: "Varianten", en: "Variants" }, "verified": { de: "verifiziert", en: "Verified" },
+  "version": { de: "Fassung", en: "Version" }, "workerSets": { de: "setzt (Worker)", en: "Sets (worker)" } };
+// SA1: Aufzählungswerte von Eigenschaften in der Sprache der Oberfläche (extern, teilnehmer, muss …)
+const PROP_WERTE = () => ({
+  interface_scope: { intern: t("intern"), extern: t("extern") },
+  perspective: { system: t("System"), teilnehmer: t("Teilnehmer") },
+  modal: { muss: t("muss"), sollte: t("sollte"), wird: t("wird") },
+  kind: { process: t("Funktion"), user: t("Benutzer"), send: t("Senden"), receive: t("Empfangen") },
+  req_type: { Funktionsanforderung: t("Funktionsanforderung"), Benutzeranforderung: t("Benutzeranforderung"),
+    Schnittstellenanforderung: t("Schnittstellenanforderung"), Qualitätsanforderung: t("Qualitätsanforderung"), Randbedingung: t("Randbedingung") },
+  metatypQuelle: METATYP_QUELLE(),
+  rule_type: { precondition: t("Vorbedingung"), deadline: t("Frist"), data_requirement: t("Pflichtangabe"), validation: t("Validierung"),
+    decision: t("Entscheidung"), competence: t("Zuständigkeit"), consequence: t("Folge"), notification: t("Mitteilung"),
+    authorization: t("Bewilligung"), calculation: t("Berechnung"), exception: t("Ausnahme"), validity: t("Gültigkeit"), retention: t("Aufbewahrung") },
+  modality: { obligation: t("Pflicht"), prohibition: t("Verbot"), permission: t("Erlaubnis"), definition: t("Definition"), fact: t("Tatsache") },
+  category: ROLLEN_KAT(),
+});
+// Kategorien der Rollen (extraction_schema.json) – Anzeige statt Schlüssel (SA1, Befund 29.12.2026: „it_system“ in den Vorschlägen)
+const ROLLEN_KAT = () => ({ economic_operator: t("Wirtschaftsbeteiligter"), authority: t("Behörde"), authority_user: t("Behördenbenutzer"),
+  it_system: t("IT-System"), external_authority: t("externe Behörde"), other: t("sonstige") });
+function untertitel(s) { const k = ROLLEN_KAT(); return String(s).split(" · ").map((x) => k[x] || x).join(" · "); }
+function propWert(k, v) {
+  const m = PROP_WERTE()[k];
+  if (m && typeof v === "string" && m[v]) return m[v];
+  return fmtVal(v);
+}
+function propName(k) {
+  for (const l of Object.values(state.config.labels || {})) { const f = (l.editable || {})[k]; if (f && f.label) return L(f.label); }
+  return PROP_NAMEN[k] ? L(PROP_NAMEN[k]) : k;
 }
 
 // ------------------------------------------------------------------ Begriffe: Benennungen, Verknüpfungen
@@ -1885,7 +2065,7 @@ const PROP_STATUS = tr({ candidate: "Vorschläge", implied: "transitiv bestätig
 const PAGE = 100;
 // Verfahren (method): Anzeigename und Erklärung aus relations.method_labels, sonst der technische Wert
 function methodInfo(m) { return (relCfg().method_labels || {})[m || "–"] || { title: m || "–", hint: null }; }
-function relTitle(rt) { return (relCfg().rel_titles || {})[rt] || (linkTypes()[rt] || {}).title || rt; }
+function relTitle(rt) { return (relCfg().rel_titles || {})[rt] || (linkTypes()[rt] || {}).title || (relCfg().mm_titles || {})[rt] || rt; }
 // Reiter „Ontologie“ und Klassen-Sprünge nur für Domänen mit Ontologie-Curator (domain.yaml ontologie_curator)
 const ontoAn = () => !!(state.config && state.config.domaene && state.config.domaene.ontologie_curator);
 // Zurück zur Knotenansicht nach einem anderen Reiter: hat sich inzwischen etwas geändert (z. B. Sammelentscheidung
@@ -1912,6 +2092,7 @@ function setTab(tab) {
   if (tab !== "review" && state.reviewShown) { state.reviewShown = false; if (tab !== "meta") nodeWieder(); }
   if (tab !== "meta" && state.metaShown) { state.metaShown = false; nodeWieder(); }
   if (tab !== "dec" && state.decShown) { state.decShown = false; nodeWieder(); }
+  if (tab === "nodes") knotenAuffrischen();                  // zurück im Reiter Knoten: Stand nach Entscheidungen anderswo
   if (tab !== "src" && state.srcShown) { state.srcShown = false; nodeWieder(); }
   if (tab !== "gap" && state.gapShown) { state.gapShown = false; nodeWieder(); }
   $("results").removeAttribute("aria-busy");
@@ -2060,6 +2241,7 @@ function srcAddCard() {
   return card;
 }
 function renderSources(cat) {
+  if (!SRC_CATS().some((x) => x[0] === cat)) cat = SRC_CATS()[0][0];   // unbekannte Ansicht in der Adresse (explorativ 25.12.2026)
   $("detail").dataset.maske = "quellen";                 // Handbuch: passendes Kapitel (handbuch.js)
   state.srcCat = cat; state.srcShown = true;
   renderSourceList();
@@ -2103,14 +2285,14 @@ const GAP_CATS = () => [["steckbrief", t("Steckbrief der Domäne"), t("Systeme u
   ["rollen", t("Rollen je System"), t("Rollen bzw. Akteure je System des Fachkonzepts mit ihren Anforderungen")],
   ["annahmen", t("Annahmen"), t("Was Kanonik bei BPMN-Ableitung, Abgleich und Code-Generierung annimmt: Vorgabe, gültiger Wert, Quelle, Ort im Code – je Domäne steuerbar in configuration/annahmen.yaml")],
   ["typen", t("Nach Lückentyp"), t("Lücken gruppiert nach Typ (Regel des Abgleichs) mit Zahl je Typ und Entscheidung")],
-  ["neu", t("Neu"), t("Noch nicht entschieden")],
+  ["neu", t("Lücken entscheiden"), t("Noch nicht entschieden – ohne Folgelücken, die erst nach ihrer Hauptlücke entschieden werden")],
   ["bpmn", t("Sicht BPMN"), t("Im vorhandenen BPMN fehlt oder weicht ab, was das Fachkonzept verlangt")],
   ["code", t("Sicht Code"), t("Im Code fehlt oder weicht ab, was das Fachkonzept verlangt")],
   ["beide", t("BPMN und Code"), t("In beiden Sichten")],
   ["schnittstelle", t("Sicht Schnittstelle"), t("In der Schnittstellenbeschreibung des Projekts (OpenAPI/AsyncAPI/JSON Schema) fehlt oder weicht ab, was die Nachrichtentabelle verlangt")],
   ["bestaetigt", t("Bestätigt"), t("Als echte Lücke bestätigt")],
   ["falsch", t("Fehlalarm"), t("Als falsch markiert – die Regel des Abgleichs schärfen")],
-  ["offen", t("Zurückgestellt"), t("Entscheidung offen")],
+  ["offen", t("Zurückgestellt"), t("Angesehen und bewusst auf später verschoben")],
   ["abgleich", t("BPMN-Abgleich"), t("Abgeleitete Prozesse (aus dem Fachkonzept) ↔ vorhandenes BPMN, Element für Element")],
   ["graph", t("BPMN als Graph"), t("Vorhandenes und abgeleitetes BPMN als Diagramm: rot fehlt im BPMN, orange nur im BPMN, grün passt")]];
 const GAP_DEC = () => ({ bestaetigt: t("bestätigt"), falsch: t("Fehlalarm"), offen: t("zurückgestellt"), neu: t("neu") });
@@ -2143,7 +2325,8 @@ function gapItems(cat) {
 }
 function gapCount(c) {
   const s = state.gapSichten;
-  if (c === "oben") return s ? s.oben.reduce((n, k) => n + k.mit_luecke, 0) : 0;
+  // Einträge mit Lücke plus Lücken ohne Bezug – so viele zeigt die Ansicht (UB1, Befund 29.12.2026: Kachel 0, Liste 4)
+  if (c === "oben") return s ? s.oben.reduce((n, k) => n + k.mit_luecke, 0) + (s.ohne_bezug || []).length : 0;
   if (c === "unten") return s ? s.unten.reduce((n, d) => n + d.dateien.reduce((m, f) => m + f.stellen.length, 0), 0) : 0;
   if (c === "suche") return (state.gap.luecken || []).length;
   if (c === "zuordnung" || c === "annahmen" || c === "rollen" || c === "steckbrief" || c === "architektur" || c === "matrix" || c === "impact" || c === "abdeckung") return null;
@@ -2171,19 +2354,41 @@ async function loadGaps() {
   state.abdeckung = null;                                // Abdeckung neu berechnen
   state.baum = null;                                     // Lückenbaum neu aufbauen
   state.annahmen = null;                                 // Annahmen neu lesen
-  renderGaps(state.gapCat || (state.einfach && gapCount("neu") ? "neu" : "oben"));
+  renderGaps(state.gapCat || (gapCount("neu") ? "neu" : "oben"));   // UB1: Einstieg „Lücken entscheiden“, wenn es etwas gibt
 }
 function renderGapList() {
   const g = state.gap;
   $("result-info").textContent = t("{n} Lücken · Stand {s}", { n: g.luecken.length, s: g.stand || "–" });
   $("results").setAttribute("role", "listbox");
-  $("results").replaceChildren(...GAP_CATS().filter(([k]) => !state.einfach || EINFACH_LUECKEN.includes(k)).map(([k, title, hint]) => h("li", {
+  // UB1 (Befund 29.12.2026: rund 20 gleichrangige Kacheln, kein Einstieg): oben markiert „Lücken entscheiden“, dann die
+  // Entscheidungen und die Sichten; alle übrigen Ansichten unter „Weitere Ansichten“ (aufklappbar, Zustand gemerkt)
+  const alle = GAP_CATS().filter(([k]) => !state.einfach || EINFACH_LUECKEN.includes(k));
+  const kachel = ([k, title, hint]) => h("li", {
     role: "option", tabindex: "0", "aria-selected": String(k === state.gapCat), title: hint,
+    class: k === "neu" ? "gap-einstieg" : null,
     onclick: () => zuAnsicht("gap", k), onkeydown: (e) => { if (e.key === "Enter") zuAnsicht("gap", k); },
   }, h("div", { class: "r-title", text: title }), h("div", { class: "r-meta" },
     gapCount(k) === null ? null : h("span", { class: `pill ${k === "neu" && gapCount(k) ? "rel-candidate" : "type"}`, text: String(gapCount(k)) }),
-    h("span", { class: "muted small", text: hint })))));
+    h("span", { class: "muted small", text: k === "neu" ? t("Neue Lücken nacheinander bestätigen, als Fehlalarm markieren oder zurückstellen") : hint })));
+  const gruppe = (text) => h("li", { role: "presentation", class: "group-head", text });
+  const teil = (keys) => alle.filter(([k]) => keys.includes(k));
+  const mehr = alle.filter(([k]) => !GAP_VORN.includes(k));
+  const auf = state.gapMehr ?? speicherLesen("kanonik.luecken.mehr") === "1";
+  const offen = auf || mehr.some(([k]) => k === state.gapCat);
+  const umschalten = () => { state.gapMehr = !offen; speicherSchreiben("kanonik.luecken.mehr", state.gapMehr ? "1" : "0"); renderGapList(); };
+  $("results").replaceChildren(
+    ...teil(["neu"]).map(kachel),
+    ...(teil(["bestaetigt", "offen", "falsch"]).length ? [gruppe(t("Entschieden")), ...teil(["bestaetigt", "offen", "falsch"]).map(kachel)] : []),
+    ...(teil(["oben", "unten", "suche"]).length ? [gruppe(t("Sichten")), ...teil(["oben", "unten", "suche"]).map(kachel)] : []),
+    ...(mehr.length ? [h("li", { role: "option", tabindex: "0", class: "r-mehr", "aria-expanded": String(offen), "aria-selected": "false",
+      title: mehr.map(([, title]) => title).join(" · "), onclick: umschalten, onkeydown: (e) => { if (e.key === "Enter") umschalten(); } },
+      h("div", { class: "r-title", text: `${offen ? "▾" : "▸"} ${t("Weitere Ansichten ({n})", { n: mehr.length })}` }),
+      h("div", { class: "muted small", text: t("Steckbrief, Architektur, Lückenbaum, Traceability, Auswirkungen, BPMN und mehr") })),
+      ...(offen ? mehr.map(kachel) : [])] : []));
 }
+const GAP_VORN = ["neu", "bestaetigt", "offen", "falsch", "oben", "unten", "suche"];
+function speicherLesen(k) { try { return localStorage.getItem(k); } catch { return null; } }
+function speicherSchreiben(k, w) { try { localStorage.setItem(k, w); } catch { /* ohne Speicher: nur für diese Seite */ } }
 async function gapDecide(x, entscheidung, kommentar, nachher) {
   const user = $("user").value.trim();
   if (!user) { toast(t("Bitte oben einen Bearbeiternamen eintragen."), true); $("user").focus(); return; }
@@ -2193,6 +2398,7 @@ async function gapDecide(x, entscheidung, kommentar, nachher) {
   toast(t("„{t}“: {e}", { t: textRoh(x, "titel"), e: GAP_DEC()[entscheidung] }));
   if (nachher) {                                         // z. B. aus dem BPMN-Graph: Ansicht behalten, nur Stand nachführen
     x.entscheidung = entscheidung;
+    if (entscheidung === "neu") { x.entschieden = null; renderGapList(); nachher(x); return; }
     x.entschieden = { von: user, am: new Date().toISOString().slice(0, 10),
       ...(behalten ? Object.fromEntries(Object.entries(x.entschieden || {}).filter(([k]) => k.startsWith("kommentar")))
         : kommentar ? { kommentar, ...(I18N.lang !== "de" ? { kommentar_sprache: I18N.lang } : {}) } : {}) };
@@ -2228,6 +2434,27 @@ function gapHinweise(x) {
       (w.belege || []).length ? (w.art === "wo" ? h("ul", { class: "mono muted gap-wo" }, ...w.belege.map((b) => h("li", {}, ...belegZeile(b))))
         : h("div", { class: "mono muted", text: w.belege.join(" · ") })) : null)));
 }
+// Begriffe einer Lücke (FR18): Attribut und Klasse bei „Attribut fehlt“/„Klasse fehlt“ als Link auf den Begriff im
+// Graphen; ohne passenden Begriff nur der Name. Zuordnung vom Server (/api/luecken/begriffe), je Name gemerkt.
+const GAP_BEGRIFFE = {};
+function gapBegriffe(x) {
+  const namen = x.begriffe || [];
+  if (!namen.length) return null;
+  const box = h("div", { class: "small gap-begriffe" });
+  const zeigen = () => gkSetze(box, h("strong", { text: t("Begriffe: ") }), ...gapVerbinde(namen.map((n) => {
+    const b = GAP_BEGRIFFE[n];
+    return b && b.id ? nodeLink({ id: b.id, label: "Concept", title: b.title || n, titleEn: b.titleEn, editable: true })
+      : h("span", { text: n, title: b ? t("kein passender Begriff im Graphen") : null });
+  }), " · "));
+  zeigen();
+  const fehlt = namen.filter((n) => !(n in GAP_BEGRIFFE));
+  if (fehlt.length) {
+    const q = new URLSearchParams(); fehlt.forEach((n) => q.append("n", n));
+    api(`api/luecken/begriffe?${q}`).then((r) => { for (const b of r.begriffe || []) GAP_BEGRIFFE[b.begriff] = b; zeigen(); })
+      .catch(() => { for (const n of fehlt) GAP_BEGRIFFE[n] = { id: null }; zeigen(); });
+  }
+  return box;
+}
 function gapCard(x, nachher, innen = false) {        // innen: in einer anderen Karte (ohne verschachtelte Haupt-/Folgelücken)
   const note = h("input", { type: "text", class: "small", placeholder: t("Kommentar (optional)"), value: textRoh(x.entschieden, "kommentar") });
   const pill = { fehlt: "rel-rejected", abweichend: "rel-candidate", unvollstaendig: "rel-candidate" }[x.art] || "type";
@@ -2239,24 +2466,34 @@ function gapCard(x, nachher, innen = false) {        // innen: in einer anderen 
       h("span", { class: `pill ${x.entscheidung === "bestaetigt" ? "rel-confirmed" : x.entscheidung === "falsch" ? "rel-rejected" : "type"}`, text: GAP_DEC()[x.entscheidung] || x.entscheidung }),
       x.entschieden ? h("span", { class: "muted small", text: `${x.entschieden.von || ""} ${x.entschieden.am || ""}` }) : null),
     h("p", { text: textSp(x, "beschreibung") }),
+    gapCodeZeile(x),
     gapHinweise(x),
     (x.haengt_an || []).length ? h("div", { class: "gap-folge small" }, t("Folgelücke von {k} – sie besteht, weil die Hauptlücke besteht, und wird erst entschieden, wenn diese behoben ist.",
       { k: x.haengt_an.join(", ") }), " ", ...(innen ? [] : x.haengt_an.map((k) => gapMini(k)))) : null,
     (x.folgen || []).length ? h("details", { class: "gap-folge small" }, h("summary", { text: t("Folgelücken ({n}): {k} – werden mit dieser Lücke behoben bzw. danach geprüft", { n: x.folgen.length, k: x.folgen.join(", ") }) }),
       ...(innen ? [] : x.folgen.map((k) => gapMini(k)))) : null,
+    gapBegriffe(x),
     x.anforderungen.length ? h("div", { class: "small" }, h("strong", { text: t("Anforderungen: ") }), gapVerbinde(x.anforderungen.map(gapReqLink), ", ")) : null,
     x.belege.length ? h("details", { class: "small" }, h("summary", { text: t("Belege ({n})", { n: x.belege.length }) }),
       h("ul", {}, ...x.belege.map((b) => h("li", { class: "mono" }, ...belegZeile(b))))) : null,
     innen ? null : h("div", { class: "small" }, h("a", { href: "#", text: t("→ im Lückenbaum mit Aufgabe"), onclick: (e) => {
       e.preventDefault(); const k = (x.haengt_an || [])[0] || x.id; state.baumOffen = k; zuAnsicht("gap", "baum"); } })),
-    h("div", { class: "muted small", title: gapTypen(x).join(", "),          // Kennung (Regel des Abgleichs) nur im Tooltip
+    h("div", { class: "muted small", title: t("Kennung: {k}", { k: gapTypen(x).join(", ") }),          // Kennung (Regel des Abgleichs) nur im Tooltip
       text: t("Lückentyp: {r}", { r: gapTypen(x).map(gapTypName).join(", ") }) }),
     state.config.readonly && textSp(x.entschieden, "kommentar") ? h("div", { class: "small", text: t("Begründung: {c}", { c: textSp(x.entschieden, "kommentar") }) }) : null,
     state.config.readonly ? null : h("div", { class: "el-bar" }, note,
-      h("button", { type: "button", class: "small", onclick: () => gapDecide(x, "bestaetigt", note.value.trim() || null, nachher) }, t("Bestätigen")),
-      h("button", { type: "button", class: "small", onclick: () => gapDecide(x, "falsch", note.value.trim() || null, nachher) }, t("Fehlalarm")),
-      h("button", { type: "button", class: "small", onclick: () => gapDecide(x, "offen", note.value.trim() || null, nachher) }, t("Zurückstellen"))));
+      // gewählte Entscheidung markiert, Bedeutung im Tooltip, „zurück auf neu“ (UB1, Befund 29.12.2026)
+      ...[["bestaetigt", t("Bestätigen"), t("Echte Lücke – sie soll behoben werden")],
+        ["falsch", t("Fehlalarm"), t("Keine Lücke – die Regel des Abgleichs soll schärfer werden")],
+        ["offen", t("Zurückstellen"), t("Später entscheiden")]].map(([e, text, titel]) => h("button", { type: "button",
+        class: `small${x.entscheidung === e ? " primary" : ""}`, "aria-pressed": String(x.entscheidung === e), title: titel,
+        onclick: () => gapDecide(x, e, note.value.trim() || null, nachher) }, text)),
+      x.entscheidung && x.entscheidung !== "neu" ? h("button", { type: "button", class: "small", title: t("Entscheidung zurücknehmen – die Lücke ist wieder neu"),
+        onclick: () => gapDecide(x, "neu", null, nachher) }, t("Zurück auf neu")) : null));
 }
+// SA1: Art eines BPMN-Elements im Abgleich (Werte aus abgleich/drei_sichten.py)
+const GAP_EL_ART = () => ({ aufgabe: t("Aufgabe"), sendet: t("sendet"), empfaengt: t("empfängt"), timer: t("Frist"),
+  start: t("Start"), ende: t("Ende"), entscheidung: t("Entscheidung"), aufruf: t("Aufruf") });
 function gapAbgleich() {
   const b = state.gap.bpmn || {};
   return Object.entries(b).map(([pid, a]) => h("div", { class: "card" },
@@ -2265,7 +2502,7 @@ function gapAbgleich() {
     h("div", { class: "table-wrap" }, h("table", { class: "paths review" },
       h("thead", {}, h("tr", {}, ...[t("Baustein"), t("Element"), t("Art"), t("vorhanden")].map((x) => h("th", { text: x })))),
       h("tbody", {}, ...a.elemente.map((z) => h("tr", {},
-        h("td", { class: "small mono", text: z.baustein }), h("td", { text: z.name }), h("td", { text: z.art }),
+        h("td", { class: "small mono", text: z.baustein }), h("td", { text: z.name }), h("td", { text: GAP_EL_ART()[z.art] || z.art }),
         h("td", {}, z.vorhanden ? z.vorhanden_name : h("span", { class: "pill rel-rejected", text: t("fehlt") }))))))),
     a.nur_vorhanden.length ? h("div", { class: "small" }, h("strong", { text: t("Nur im vorhandenen BPMN: ") }),
       a.nur_vorhanden.map((x) => x.name || x.id).join("; ")) : null));
@@ -2497,6 +2734,14 @@ function gapCode(c) {
     title: t("Datei in der geprüften Fassung auf GitHub (Zeile markiert)"), text: t("auf GitHub ↗") }) : null;
   return h("span", { class: "code-stelle" }, ausschnitt ? btn : h("span", { class: "mono small", title: c.datei, text: label }),
     " ", quellLink({ art: "code", datei: c.datei, zeile: c.zeile, such: c.zeile ? "" : c.such || c.ziel }), " ", github, box);
+}
+// Code direkt an der Lücke (Befund 23.12.2026: der Weg zur Klasse führte nur über „Belege“ bzw. „Quellen“ oben):
+// Codestellen mit Ausschnitt und ganzer Datei; fehlt die Klasse, die Ordner der Dienste in der Quelltext-Ansicht
+function gapCodeZeile(x) {
+  const s = ((state.gapSichten || {}).luecken || {})[x.id] || {};
+  if ((s.codestellen || []).length) return h("div", { class: "gap-sub small" }, h("span", { class: "muted", text: t("Codestellen: ") }), ...s.codestellen.map(gapCode));
+  const links = (x.ordner || []).map((o) => quellLink({ art: "code", filter: o }, t("{o} in der Quelltext-Ansicht ↗", { o })));
+  return links.some(Boolean) ? h("div", { class: "gap-sub small" }, h("span", { class: "muted", text: t("Im Code nachsehen: ") }), ...gapVerbinde(links.filter(Boolean), " · ")) : null;
 }
 function gapMini(id) {
   const x = (state.gapSichten || { luecken: {} }).luecken[id];
@@ -2913,9 +3158,11 @@ function baumLuecke(n) {
     liste(t("Nachrichten"), d.nachrichten, (x) => [h("span", { class: "mono", text: x.name }), ` „${x.titel || ""}“ · ${x.absender || "?"} → ${(x.empfaenger || []).join(", ")}`,
       x.daten ? h("div", { class: "muted", text: t("Daten: {d}", { d: x.daten }) }) : null]),
     liste(t("Prozesselemente"), d.prozesse, (x) => x.replace(" (fehlt im vorhandenen BPMN)", t(" (fehlt im vorhandenen BPMN)"))),
-    liste(t("Klassen"), d.klassen, (x) => h("span", { class: "mono", text: x })),
+    // Klassen und Codestellen mit Sprung in die Quelltext-Ansicht (Befund 23.12.2026: im Baum nur als Text)
+    liste(t("Klassen"), d.klassen, (x) => [h("span", { class: "mono", text: x }), " ",
+      quellLink({ art: "code", filter: x.split(": ").pop().split(".").pop() }, t("im Quelltext ↗"))]),
     liste(t("Tests"), d.tests, (x) => [h("span", { class: "mono", text: x.klasse }), h("span", { class: "muted", text: ` · ${t("{n} Testfälle", { n: x.testfaelle })}` })]),
-    liste(t("Codestellen und Modelle"), d.codestellen, (x) => h("span", { class: "mono", text: x })));
+    liste(t("Codestellen und Modelle"), d.codestellen, (x) => h("span", { class: "mono" }, ...belegZeile(x))));
   const aufgabe = h("div", { class: "baum-aufgabe" },
     h("div", { class: "baum-kopf" }, h("strong", { text: t("Aufgabe: {t}", { t: a.titel }) }),
       h("button", { type: "button", class: "small", onclick: () => mdKopieren(a.markdown), text: t("Als Markdown kopieren") }),
@@ -2947,6 +3194,7 @@ function baumLuecke(n) {
       h("span", { class: `pill ${n.entscheidung === "bestaetigt" ? "rel-confirmed" : n.entscheidung === "falsch" ? "rel-rejected" : "type"}`,
         text: GAP_DEC()[n.entscheidung] || n.entscheidung || "" })),
     h("p", { class: "small", text: textSp(n, "beschreibung") }),
+    gapCodeZeile(x || n),
     gapHinweise(x || n),
     leiste,
     n.folgen.length ? h("div", { class: "baum-folgen" }, h("strong", { class: "small", text: t("Folgelücken") }), ...n.folgen.map((f) => gapMini(f.id))) : null,
@@ -3129,8 +3377,7 @@ function gapNachTyp() {
   return [h("div", { class: "card" }, h("table", { class: "gap-rollen" },
       h("thead", {}, h("tr", {}, ...[t("Lückentyp"), t("Lücken"), t("neu"), t("bestätigt"), t("Fehlalarm")].map((x) => h("th", { text: x })))),
       h("tbody", {}, ...reihe.map(([r, xs]) => h("tr", {},
-        h("td", {}, h("a", { href: `#typ-${r}`, onclick: (e) => { e.preventDefault(); document.getElementById(`typ-${r}`)?.scrollIntoView({ block: "start" }); document.getElementById(`typ-${r}`).open = true; }, text: gapTypName(r) }),
-          h("div", { class: "muted small mono", text: r })),
+        h("td", {}, h("a", { href: `#typ-${r}`, onclick: (e) => { e.preventDefault(); document.getElementById(`typ-${r}`)?.scrollIntoView({ block: "start" }); document.getElementById(`typ-${r}`).open = true; }, title: t("Kennung: {k}", { k: r }), text: gapTypName(r) })),
         h("td", { text: String(xs.length) }), h("td", { text: String(zahl(xs, "neu")) }),
         h("td", { text: String(zahl(xs, "bestaetigt")) }), h("td", { text: String(zahl(xs, "falsch")) })))))),
     ...reihe.map(([r, xs]) => h("details", { class: "card", id: `typ-${r}`, open: reihe.length <= 3 },
@@ -3138,6 +3385,7 @@ function gapNachTyp() {
       ...xs.map((x) => gapMini(x.id))))];
 }
 function renderGaps(cat) {
+  if (!GAP_CATS().some((x) => x[0] === cat)) cat = GAP_CATS()[0][0];   // unbekannte Ansicht in der Adresse (explorativ 25.12.2026)
   $("detail").dataset.maske = "luecken";                 // Handbuch: passendes Kapitel (handbuch.js)
   state.gapCat = cat; state.gapShown = true;
   renderGapList();
@@ -3179,11 +3427,12 @@ async function loadDecisions() {
   const seq = listLoading("dec");
   detailLoading(true);
   let res;
+  const ver = state.dataVer || 0;
   try { [res, state.batches] = await Promise.all([api("api/decisions"), api("api/batches")]); } catch (e) { if (isSeq("dec", seq)) { listDone("dec"); detailLoading(false); toast(e.message, true); } return; }
   if (!isSeq("dec", seq)) return;
   listDone("dec"); detailLoading(false);
   if (state.tab !== "dec") return;
-  state.dec = res;
+  state.dec = res; state.decVer = ver;
   renderDecisions(state.decCat || "geaendert");
 }
 function decCount(c) { const d = state.dec; return c === "quellen" ? d.quellen.length : c === "sammel" ? ((state.batches || {}).offen ?? (state.batches || { n: 0 }).n)
@@ -3212,7 +3461,8 @@ function batchItem(b) {
     h("div", {}, h("strong", { text: b.node ? t("Eigener Begriff angelegt") : b.kind === "transitiv" ? t("Transitiv erledigt") : b.kind === "agent" ? t("Empfehlungen des Agenten übernommen") : t("Sammelentscheidung") }), ` · ${fmtTs(b.ts)} · ${b.user || ""}`,
       b.undone_by ? [" ", h("span", { class: "pill rel-rejected", text: t("zurückgenommen") })] : null),
     h("div", { class: "small" }, b.node ? [link(b.node.id, `„${b.node.title}“`), " · "] : null, acts,
-      targets.length ? [h("span", { class: "muted", text: " → " }), ...targets.flatMap((x, i) => [i ? ", " : "", link(x.id, x.title)])] : null),
+      targets.length ? [h("span", { class: "muted", text: " → " }), ...targets.flatMap((x, i) => [i ? ", " : "", link(x.id, x.title)]),
+        b.weitere_ziele ? h("span", { class: "muted", text: t(" und {n} weitere", { n: b.weitere_ziele }) }) : null] : null),
     decBasis(b),
     b.undone_by || state.config.readonly || Object.keys(b.actions).every((k) => k === "relation:reset") ? null : h("div", { class: "el-bar" }, h("button", { type: "button", class: "small", onclick: () => undoBatch(b) },
       b.node ? t("Anlegen zurücknehmen") : t("Alle zurücksetzen"))));
@@ -3235,8 +3485,25 @@ function decTarget(e) {
 }
 function decAction(e) {
   const txt = e.kind === "node" ? (ACTION_DE[e.action] || e.action) : e.kind === "retype" ? t("Beziehungsart geändert")
+    : e.kind === "evidence" ? (e.action === "remove" ? t("Quellbeleg entfernt") : t("Quellbeleg wieder zugelassen"))
     : ((e.kind === "link" ? LINK_ACTION_DE : REL_ACTION_DE)[e.action] || e.action);
   return h("span", {}, h("strong", { text: txt }), ` · ${fmtTs(e.ts)} · ${e.user || ""}`);
+}
+// Entfernten Quellbeleg wieder zulassen (Protokoll kind „evidence“, action restore) – explorativer Test 27.12.2026:
+// eine Entfernung ließ sich nicht zurücknehmen
+function evRestoreBtn(e) {
+  if (e.kind !== "evidence" || e.action !== "remove" || state.config.readonly) return null;
+  return h("div", { class: "el-bar" }, h("button", { type: "button", class: "small", onclick: async (ev) => {
+    const user = $("user").value.trim();
+    if (!user) { toast(t("Bitte oben einen Bearbeiternamen eintragen."), true); $("user").focus(); return; }
+    ev.target.disabled = true;
+    try { await api("api/evidence/action", { method: "POST", body: JSON.stringify({ id: e.start, user, action: "restore",
+      items: [{ type: e.type, element: e.end }], comment: ($("comment") || {}).value || null }) }); }
+    catch (x) { ev.target.disabled = false; toast(x.message, true); return; }
+    toast(t("Quellbeleg wieder zugelassen"));
+    if (state.tab === "dec") loadDecisions();
+    if (state.node && state.node.id === e.start) openNode(e.start, { force: true });
+  } }, t("Wieder zulassen")));
 }
 function decVorschlag(v) {
   if (!v) return null;
@@ -3249,6 +3516,7 @@ function decBasis(e) {
     (e.grundlage || []).length ? h("div", { class: "bchips" }, ...e.grundlage.map((g) => basisChip(g))) : null);
 }
 function renderDecisions(cat) {
+  if (!DEC_CATS().some((x) => x[0] === cat)) cat = DEC_CATS()[0][0];   // unbekannte Ansicht in der Adresse (explorativ 25.12.2026)
   $("detail").dataset.maske = "entscheidungen";                 // Handbuch: passendes Kapitel (handbuch.js)
   state.decCat = cat; state.decShown = true;
   renderDecisionList();
@@ -3260,7 +3528,7 @@ function renderDecisions(cat) {
     parts.push(h("div", { class: "card" }, ...(d.geaendert.length ? d.geaendert.map((e) => h("div", { class: "hist" },
       h("div", {}, decAction(e), " ", decTarget(e)),
       ...e.probleme.map((p) => h("div", { class: "small" }, h("span", { class: `pill ${p.grund === "fehlt" ? "rel-rejected" : "rel-candidate"}`, text: textSp(p, "text") }), " ", basisChip(p.quelle))),
-      decBasis(e))) : [h("div", { class: "muted", text: t("keine – alle Grundlagen unverändert") })]), more(d.n_geaendert, d.geaendert.length)));
+      decBasis(e), evRestoreBtn(e))) : [h("div", { class: "muted", text: t("keine – alle Grundlagen unverändert") })]), more(d.n_geaendert, d.geaendert.length)));
   } else if (cat === "zurueck") {
     parts.push(h("div", { class: "card" }, ...(d.zurueck.length ? d.zurueck.map((r) => h("div", { class: "hist" },
       h("div", {}, decAction(r.entscheidung), " ", decTarget(r.entscheidung)),
@@ -3292,9 +3560,9 @@ function renderDecisions(cat) {
       more(bs.n, bs.items.length)));
   } else if (cat === "ohne_grundlage") {
     parts.push(h("div", { class: "card" }, h("h2", { text: t("Je Herkunft des Vorschlags") }),
-      h("div", { class: "bchips" }, ...Object.entries(d.ohne_grundlage_je_herkunft).map(([k, n]) => h("span", {}, herkunftPills({ arten: [k] }, true) || k, ` ${n}`)))));
+      h("div", { class: "bchips" }, ...Object.entries(d.ohne_grundlage_je_herkunft).map(([k, n]) => h("span", {}, herkunftPills({ arten: [k] }, true) || herkunftTitle(k), ` ${n}`)))));
     parts.push(h("div", { class: "card" }, ...(d.ohne_grundlage.length ? d.ohne_grundlage.map((e) => h("div", { class: "hist" },
-      h("div", {}, decAction(e), " ", decTarget(e), e.comment ? h("span", { class: "muted", text: ` · „${textSp(e, "comment")}“` }) : null), decVorschlag(e.vorschlag)))
+      h("div", {}, decAction(e), " ", decTarget(e), e.comment ? h("span", { class: "muted", text: ` · „${textSp(e, "comment")}“` }) : null), decVorschlag(e.vorschlag), evRestoreBtn(e)))
       : [h("div", { class: "muted", text: t("keine") })]), more(d.n_ohne_grundlage, d.ohne_grundlage.length)));
   } else {
     const pct = (x) => `${Math.round(100 * x)} %`;
@@ -3302,7 +3570,7 @@ function renderDecisions(cat) {
       h("thead", {}, h("tr", {}, ...[t("Herkunft"), t("Verfahren"), t("bestätigt"), t("abgelehnt"), t("transitiv erledigt"), t("zurückgenommen"), t("Anteil abgelehnt"), t("Anteil zurückgenommen")]
         .map((x, i) => h("th", { class: i >= 2 ? "num" : null, text: x })))),
       h("tbody", {}, ...d.quellen.map((r) => h("tr", {}, h("td", {}, herkunftPills({ arten: [r.herkunft] }, true) || r.herkunft),
-        h("td", { text: r.verfahren ? methodInfo(r.verfahren).title : "–", title: r.verfahren || null }),
+        h("td", { text: r.verfahren ? methodInfo(r.verfahren).title : "–", title: r.verfahren ? t("Kennung: {k}", { k: r.verfahren }) : null }),
         h("td", { class: "num", text: String(r.bestaetigt) }), h("td", { class: "num", text: String(r.abgelehnt) }),
         h("td", { class: "num", text: String(r.transitiv || 0), title: t("ergibt sich schon aus bestätigten Verknüpfungen – kein Fehler der Quelle") }),
         h("td", { class: "num", text: String(r.zurueck), title: r.beispiele.map((b) => `${fmtTs(b.ts)} ${b.node_id || `${b.start} → ${b.end}`}`).join("\n") || null }),
@@ -3377,10 +3645,45 @@ function renderReview(docId) {
   if (d.id !== "–" && !d.virtual) parts.push(readinessOverviewCard(d.id), dddAlignmentCard(d.id), chapterKindCard(d.id));
   parts.push(h("div", { class: "card" }, h("h2", { text: t("Knoten je Typ") }),
     reviewTable(d.types, t("Typ"), (r) => r.type, (r, s) => reviewJump(d.id, { type: r.type, status: s }), sts)));
+  parts.push(metatypCard(d));
+  if (d.primary || state.review.documents[0] === d) parts.push(orakelCard());
   if (d.chapters.length) parts.push(h("div", { class: "card" }, h("h2", { text: t("Knoten je Kapitel (Prozesse, Aktivitäten, Regeln, Anforderungen …)") }),
     reviewTable(d.chapters, t("Kapitel"), (r) => r.chapter, (r, s) => reviewJump(d.id, { status: s, q: r.chapter }), sts),
     h("div", { class: "muted small", text: t("Begriffe und Rollen gehören zu keinem Kapitel; sie stehen unter „Knoten je Typ“.") })));
   $("detail").replaceChildren(...parts.filter(Boolean));
+}
+// Prüfstand (K12): Begriffe je Metatyp, ohne Metatyp, bestätigte Beziehungen gegen die Kernontologie
+function metatypCard(d) {
+  const mts = Object.entries(d.metatypen || {}).sort((a, b) => b[1] - a[1]);
+  if (!mts.length && !d.ohne_metatyp && !(d.kern_verstoesse || []).length) return null;
+  const v = d.kern_verstoesse || [];
+  return h("div", { class: "card metatyp-karte" }, h("h2", { text: t("Begriffe je Metatyp (Kernontologie)") }),
+    h("div", { class: "small" }, ...gapVerbinde(mts.map(([m, n]) => h("span", { text: `${metatypTitel(m)} ${n}` })), " · "),
+      d.ohne_metatyp ? h("span", { class: "pill rel-candidate", text: ` ${t("ohne Metatyp: {n}", { n: d.ohne_metatyp })}` }) : null),
+    v.length ? h("div", {}, h("h3", { text: t("Beziehungen gegen die Kernontologie ({n})", { n: v.length }) }),
+      h("ul", { class: "small" }, ...v.map((x) => h("li", {},
+        nodeLink({ id: x.start, title: x.a_title, label: "Concept", editable: true }), ` ${x.type} `,
+        nodeLink({ id: x.end, title: x.b_title, label: "Concept", editable: true }),
+        h("span", { class: "muted", text: ` – ${L(x.a)} → ${L(x.b)}: ${L(x.note)}` }),
+        x.bruecke ? h("span", { class: "pill rel-candidate", text: t("Brücke") }) : null))))
+      : h("div", { class: "muted small", text: t("Keine bestätigte Beziehung widerspricht der Kernontologie.") }));
+}
+// Prüfstand (K12 KO6): Graph mit Kuration gegen das Testorakel der Begriffe (erwartung/begriffe.yaml der Domäne)
+function orakelCard() {
+  const body = h("div", {}, loadingEl());
+  const card = h("div", { class: "card orakel-karte" }, h("h2", { text: t("Testorakel der Begriffe") }), body);
+  api("api/begriffe_orakel").then((r) => {
+    if (!r.vorhanden) { card.hidden = true; return; }
+    if (r.probleme) { body.replaceChildren(h("div", { class: "small" }, t("Orakel fehlerhaft:"), h("ul", {}, ...r.probleme.map((p) => h("li", { text: p }))))); return; }
+    body.replaceChildren(
+      h("div", { class: "small" }, h("span", { class: `pill ${r.fehler.length ? "rel-rejected" : "rel-confirmed"}`,
+        text: t("{e} von {g} Erwartungen erfüllt", { e: r.erfuellt, g: r.gesamt }) })),
+      r.fehler.length ? h("ul", { class: "small" }, ...r.fehler.map((f) => h("li", {},
+        f.id && !f.id.includes(" -[") ? nodeLink({ id: f.id, title: f.id, label: "Concept", editable: true }) : h("span", { class: "mono", text: f.id }),
+        h("span", { class: "muted", text: ` – ${t("erwartet {e}, gefunden {g}", { e: JSON.stringify(f.erwartet), g: JSON.stringify(f.gefunden) })}` }))))
+        : h("div", { class: "muted small", text: t("Alle Erwartungen des Orakels erfüllt (erwartung/begriffe.yaml).") }));
+  }).catch((e) => body.replaceChildren(h("div", { class: "muted small", text: e.message })));
+  return card;
 }
 // ------------------------------------------------------------------ Kapitelart prüfen (Prozess oder Kapitel)
 const KIND_DE = tr({ prozess: "Prozess", kapitel: "Kapitel" });
@@ -3392,7 +3695,9 @@ function chapterKindCard(docId) {
     h("option", { value: "kapitel", text: t("alle Kapitel") }), h("option", { value: "", text: t("alle") }));
   filter.value = storage("curator.kindFilter") ?? "prozess";
   const card = h("details", { class: "card", open: true }, h("summary", { text: t("Kapitelart prüfen") }),
-    h("div", { class: "small", text: t("Kapitel ohne Ablauf (Vorbemerkungen, Begriffsbestimmungen, Aufbau von Nummern …) sind „Kapitel“, nicht „Prozess“. Ein Klick stellt die Art um; sie gilt sofort und bei jedem neuen Laden.") }),
+    h("div", { class: "small", text: state.config.readonly
+      ? t("Kapitel ohne Ablauf (Vorbemerkungen, Begriffsbestimmungen, Aufbau von Nummern …) sind „Kapitel“, nicht „Prozess“. Umstellen lässt sich die Art im Curator.")
+      : t("Kapitel ohne Ablauf (Vorbemerkungen, Begriffsbestimmungen, Aufbau von Nummern …) sind „Kapitel“, nicht „Prozess“. Ein Klick stellt die Art um; sie gilt sofort und bei jedem neuen Laden.") }),
     h("div", { class: "small" }, t("Anzeige") + ": ", filter), body);
   let data = null;
   const render = () => {
@@ -3404,8 +3709,8 @@ function chapterKindCard(docId) {
         h("th", { class: i >= 3 && i <= 6 ? "num" : null, text: x })))),
       h("tbody", {}, ...rows.map((r) => {
         const other = r.kind === "prozess" ? "kapitel" : "prozess";
-        const btn = h("button", { type: "button", class: "small" }, t("→ {k}", { k: KIND_DE[other] }));
-        btn.addEventListener("click", async () => {
+        const btn = state.config.readonly ? null : h("button", { type: "button", class: "small" }, t("→ {k}", { k: KIND_DE[other] }));
+        if (btn) btn.addEventListener("click", async () => {
           const user = $("user").value.trim();
           if (!user) { toast(t("Bitte oben einen Bearbeiternamen eintragen."), true); $("user").focus(); return; }
           btn.disabled = true;
@@ -3797,7 +4102,8 @@ function renderMeta(kind, id) {
   const meta = [h("span", { class: kind === "rel" ? "pill type rel-type" : "pill type", text: kind === "rel" ? `:${x.id}` : x.id }),
     grp ? h("span", { text: L(grp.title) }) : null,
     h("span", { text: x.count ? t("{n}× im Graphen", { n: x.count }) : t("nicht im Graphen") }),
-    x.curatable ? h("span", { class: "pill st-confirmed", text: kind === "rel" ? t("Zuordnung prüfbar") : t("bearbeitbar") }) : h("span", { class: "pill ro", text: t("nur lesen") }),
+    x.curatable ? (state.config.readonly ? h("span", { class: "pill", text: t("im Curator änderbar") })
+      : h("span", { class: "pill st-confirmed", text: kind === "rel" ? t("Zuordnung prüfbar") : t("bearbeitbar") })) : h("span", { class: "pill ro", text: t("nur lesen") }),
     x.linkable ? h("span", { class: "pill st-curated", text: t("im Curator anlegbar") }) : null];
   const parts = [h("div", { class: "node-head" }, h("h1", { text: L(x.title) }), h("div", { class: "meta" }, ...meta))];
   parts.push(h("div", { class: "card" }, h("h2", { text: t("Bedeutung") }),
@@ -3812,12 +4118,14 @@ function renderMeta(kind, id) {
     parts.push(h("div", { class: "card" }, h("h2", { text: t("Eingehende Beziehungen") }),
       patternTable(ins, [{ title: t("von Typ"), cell: (r) => typeLink(r.from) }, { title: t("Beziehung"), cell: (r) => relLink(r.rel) },
         { title: t("Anzahl"), num: true, cell: (r) => String(r.count) }])));
-    if (x.editable.length) parts.push(h("div", { class: "card" }, h("h2", { text: t("Im Curator bearbeitbare Felder") }),
-      h("ul", { class: "plain" }, ...x.editable.map((f) => h("li", {}, h("span", { class: "mono", text: f.prop }), f.label ? ` – ${L(f.label)}` : "",
+    if (x.editable.length) parts.push(h("div", { class: "card" }, h("h2", { text: state.config.readonly ? t("Felder, die im Curator änderbar sind") : t("Im Curator bearbeitbare Felder") }),
+      h("ul", { class: "plain" }, ...x.editable.map((f) => h("li", {}, f.label ? L(f.label) + " " : "", h("span", { class: "mono muted small", text: f.prop }),
         f.type ? h("span", { class: "muted small", text: ` (${f.type})` }) : null)))));
     const searchable = (state.config.labels || {})[x.id] || (state.config.search_readonly || []).includes(x.id);
     if (searchable && x.count) parts.push(h("div", { class: "card" }, h("button", { type: "button", onclick: () => {
-      $("f-type").value = x.id; storage("curator.type", x.id); $("q").value = ""; setTab("nodes"); search();
+      $("f-type").value = x.id; storage("curator.type", x.id); $("q").value = "";
+      state.node = null;                                   // Befund 28.12.2026: sonst blieb der frühere Knoten im Detail
+      zuAnsicht("nodes"); search();
     } }, t("Knoten dieses Typs suchen"))));
   } else {
     parts.push(h("div", { class: "card" }, h("h2", { text: t("Verwendung im Graphen") }),
@@ -4089,7 +4397,7 @@ function readinessOverviewCard(docId) {
       h("thead", {}, h("tr", {}, ...[t("Regel"), t("Art"), t("Stufe"), t("Was fehlt")].map((x) => h("th", { text: x })))),
       h("tbody", {}, ...rows.slice(page * PAGE_RR, (page + 1) * PAGE_RR).map((r) => h("tr", {},
         h("td", {}, nodeLink({ id: r.id, title: `${r.section} ${r.rule}: ${r.statement}`, editable: true })),
-        h("td", { class: "small", text: r.rule_type }), h("td", {}, stagePill(r.stage), r.draft ? h("span", { class: "muted small", title: t("Entwurf der Formalisierung vorhanden"), text: " ✎" }) : null),
+        h("td", { class: "small", text: propWert("rule_type", r.rule_type), title: r.rule_type }), h("td", {}, stagePill(r.stage), r.draft ? h("span", { class: "muted small", title: t("Entwurf der Formalisierung vorhanden"), text: " ✎" }) : null),
         h("td", { class: "small" }, ...r.gaps.flatMap((x, i) => [i ? h("br") : null, x.text, x.node && x.node.id !== r.id ? h("span", {}, " – ", nodeLink(x.node)) : null])))))));
     page = Math.min(page, Math.max(0, Math.ceil(rows.length / PAGE_RR) - 1));
     const pg = () => pagerEl(rows.length, page, PAGE_RR, (p) => { page = p; render(); card.scrollIntoView({ block: "start" }); });
@@ -4207,13 +4515,14 @@ function schemaTree(d) {
       const build = () => { if (!built) { built = true; kids.append(...node.children.map((c) => row(c, depth + 1))); } };
       const tog = h("button", { type: "button", class: "tog", "aria-label": t("auf-/zuklappen"), text: node.children.length ? (open ? "▾" : "▸") : "·" });
       tog.addEventListener("click", () => { if (!node.children.length) return; build(); kids.hidden = !kids.hidden; tog.textContent = kids.hidden ? "▸" : "▾"; });
-      const occurs = `${f.minOccurs ?? "?"}..${f.maxOccurs === "unbounded" ? "n" : (f.maxOccurs ?? "?")}`;
-      const line = h("div", { class: `frow${hl.has(f.id) ? " hl" : ""}` }, tog,
+      const occurs = f.minOccurs == null && f.maxOccurs == null ? ""                 // unbekannt: keine Fragezeichen (Befund 28.12.2026)
+        : `${f.minOccurs ?? "0"}..${f.maxOccurs === "unbounded" ? "n" : (f.maxOccurs ?? "1")}`;
+      const line = h("div", { class: `frow${hl.has(f.id) ? " hl" : ""}`, title: hl.has(f.id) ? t("Feld, das zu diesem Knoten gehört") : null }, tog,
         nodeLink({ id: f.id, label: "Field", title: f.nameDe || f.name || f.xmlName }),
         h("span", { class: "mono", text: f.xmlName || "" }),
         f.elementId ? nodeLink({ id: String(f.elementId), label: "DataElement", title: `${t("Datenelement")} ${f.elementId}` }) : null,
         f.format ? h("span", { class: "pill mini", text: f.format }) : null,
-        h("span", { class: "muted small", text: occurs }),
+        occurs ? h("span", { class: "muted small", title: t("Vorkommen: mindestens..höchstens"), text: occurs }) : null,
         f.status ? h("span", { class: `pill mini st-${f.status}`, title: t("Status R = erforderlich, O = optional, C/D = bedingt"), text: f.status }) : null,
         f.codelists ? h("span", { class: "muted small", text: `CL ${Array.isArray(f.codelists) ? f.codelists.join(", ") : f.codelists}` }) : null);
       if (hl.has(f.id) && !first) first = line;
@@ -4531,10 +4840,10 @@ function renderProposals() {
   ul.setAttribute("role", "list");                  // Vorschläge mit Knöpfen: eine Liste, keine Auswahl
   $("result-info").textContent = t(pr.total === 1 ? "{n} Beziehung" : "{n} Beziehungen", { n: pr.total }) + (pr.items.length < pr.total ? t(", {k} angezeigt", { k: pr.items.length }) : "")
     + (pr.implied && ($("p-status").value || "candidate") === "candidate" ? t(" · {i} transitiv bestätigt (ausgeblendet)", { i: pr.implied }) : "")
-    + (pr.conflicts ? t(" · {c} Widersprüche", { c: pr.conflicts }) : "")
+    + (pr.conflicts ? tp(pr.conflicts, " · 1 Widerspruch", " · {n} Widersprüche") : "")
     + (pr.same ? t(" · {s} mit gleicher Benennung", { s: pr.same }) : "")
     + (pr.weak ? t(" · {w} schwache (ohne weiteren Beleg){h}", { w: pr.weak, h: $("p-weak").checked ? t(", ausgeblendet") : t(", hinten") }) : "")
-    + (pr.bridges && !$("p-sicht").value ? t(" · {b} Brücken zwischen den Sichten", { b: pr.bridges }) : "")
+    + (pr.bridges && !$("p-sicht").value ? tp(pr.bridges, " · 1 Brücke zwischen den Sichten", " · {n} Brücken zwischen den Sichten") : "")
     + (pr.onto_bad ? t(" · {o} gegen die Ontologie{h}", { o: pr.onto_bad, h: $("p-onto").checked ? t(", ausgeblendet") : t(", hinten") }) : "");
   const rows = pr.items.map((it) => {
     const st = it.status || "candidate";
@@ -4561,7 +4870,7 @@ function renderProposals() {
       it.evidence ? h("div", { class: "p-ev", title: it.evidence, text: it.evidence }) : null,
       st === "implied" ? h("div", { class: "p-ev implied" }, t("ergibt sich über") + " ",
         ...(it.implied_via || []).flatMap((x, i) => [i ? " → " : "", nodeLink(x)])) : null,
-      it.reviewedBy ? h("div", { class: "muted small", text: `${it.reviewedBy}, ${fmtTs(it.reviewedAt)}` }) : null,
+      it.reviewedBy ? h("div", { class: "muted small", text: wannWer(st, it.reviewedBy, it.reviewedAt) }) : null,
       ctl);
   });
   if (pr.items.length < pr.total) rows.push(h("li", { class: "more" }, h("button", { type: "button", class: "small", onclick: () => searchProposals(true) }, t("weitere laden"))));
@@ -4574,9 +4883,47 @@ function renderProposals() {
   if (pr.implied && !state.config.readonly && ($("p-status").value || "candidate") === "candidate") rows.unshift(h("li", { class: "bulk tr-bulk" },
     h("div", { class: "small", text: tp(pr.implied, "1 Vorschlag ergibt sich schon transitiv aus bestätigten Verknüpfungen (ausgeblendet).", "{i} Vorschläge ergeben sich schon transitiv aus bestätigten Verknüpfungen (ausgeblendet).", { i: pr.implied }) }),
     h("button", { type: "button", class: "small", onclick: closeAllTransitiv }, t("Transitiv erledigte abschließen ({n})", { n: pr.implied }))));
+  if (!pr.total && propFilterAktiv())               // leere Liste (explorativer Test 25.12.2026): sagen, warum, und zurücksetzen
+    rows.push(h("li", { class: "muted small leer-hinweis" }, t("Keine Beziehungen für diese Filter."), " ",
+      h("button", { type: "button", class: "small", onclick: propFilterZuruecksetzen }, t("Filter zurücksetzen"))));
   const top = ul.scrollTop;                          // Position behalten (nach Bestätigen/Ablehnen neu gezeichnet)
   ul.replaceChildren(...rows);
   ul.scrollTop = top;
+}
+// Filter der Beziehungsvorschläge: aktiv (anders als die Vorgabe), zurücksetzen, einklappen (explorativer Test 25.12.2026)
+const PROP_FILTER_LEER = ["pq", "p-type", "p-doc", "p-method", "p-herkunft", "p-min", "p-sicht", "p-agent"];
+function propFilterAktiv() {
+  return PROP_FILTER_LEER.some((id) => $(id) && ($(id).value || "") !== "") || ($("p-status").value || "candidate") !== "candidate"
+    || $("p-weak").checked || !$("p-onto").checked;
+}
+function propFilterZuruecksetzen() {
+  for (const id of PROP_FILTER_LEER) if ($(id)) $(id).value = "";
+  $("p-status").value = "candidate"; $("p-weak").checked = false; $("p-onto").checked = true;
+  propFilterKopf(); searchProposals();
+}
+function propFilterKopf() {
+  const zu = $("prop-form").classList.contains("filter-zu"), n = [...PROP_FILTER_LEER.filter((id) => $(id) && ($(id).value || "") !== "" && id !== "pq"),
+    ...(($("p-status").value || "candidate") !== "candidate" ? ["s"] : []), ...($("p-weak").checked ? ["w"] : []), ...(!$("p-onto").checked ? ["o"] : [])].length;
+  const k = $("p-filter-kopf");
+  if (!k) return;
+  // Standard „gegen Ontologie ausblenden“ sichtbar machen (Befund 28.12.2026: der Standardfilter war unsichtbar)
+  k.textContent = (zu ? "▸ " : "▾ ") + (n ? tp(n, "Filter (1 aktiv)", "Filter ({n} aktiv)") : t("Filter"))
+    + ($("p-onto").checked ? " · " + t("gegen Ontologie ausgeblendet") : "");
+  k.setAttribute("aria-expanded", String(!zu));
+  $("p-filter-reset").hidden = !propFilterAktiv();
+}
+function propFilterEinrichten() {
+  const form = $("prop-form"), filters = form.querySelector(".filters");
+  const kopf = h("button", { type: "button", id: "p-filter-kopf", class: "link small", "aria-controls": "p-filters",
+    title: t("Filter ein- bzw. ausklappen – eingeklappt hat die Liste mehr Platz"),
+    onclick: () => { form.classList.toggle("filter-zu"); storage("curator.pfilter", form.classList.contains("filter-zu") ? "zu" : "auf"); propFilterKopf(); } });
+  const reset = h("button", { type: "button", id: "p-filter-reset", class: "link small", onclick: propFilterZuruecksetzen }, t("Filter zurücksetzen"));
+  filters.id = "p-filters";
+  filters.before(h("div", { class: "filter-kopf" }, kopf, " ", reset));
+  if (storage("curator.pfilter") !== "auf") form.classList.add("filter-zu");   // Vorgabe eingeklappt (explorativ 25.12.2026)
+  form.addEventListener("change", propFilterKopf);
+  form.addEventListener("input", propFilterKopf);
+  propFilterKopf();
 }
 // Sammelbestätigung: nur bei „nur gleiche Benennung“, für die angezeigten offenen Vorschläge, mit Rückfrage im Knopf
 // ------------------------------------------------------------------ Kurations-Agent (v63.0, common/agent.py)
@@ -4620,7 +4967,10 @@ function filteredBulkBar(pr) {
   if (state.config.readonly || $("p-same").value === "only") return null;
   const filtered = ["pq", "p-type", "p-method", "p-herkunft", "p-doc", "p-sicht", "p-agent"].some((id) => $(id) && $(id).value) || ($("p-min").value || "") !== "";
   if (!filtered || ($("p-status").value || "candidate") !== "candidate") return null;
-  const open = pr.items.filter((it) => (it.status || "candidate") === "candidate");
+  // gegen die Ontologie: nicht gesammelt bestätigen (dafür gibt es einzeln die Brücke) – explorativer Test 25.12.2026
+  const gegen = (it) => it.onto && it.onto.ok === false && it.onto.sure;
+  const offen = pr.items.filter((it) => (it.status || "candidate") === "candidate");
+  const open = offen.filter((it) => !gegen(it)), aus = offen.length - open.length;
   if (!open.length) return null;
   let armed = null;
   const go = async (action, btn) => {
@@ -4634,10 +4984,11 @@ function filteredBulkBar(pr) {
     toast((action === "confirm" ? t("{d} bestätigt", { d: r.done }) : t("{d} abgelehnt", { d: r.done }))
       + (r.failed.length ? t(", {f} nicht möglich (inzwischen geändert?)", { f: r.failed.length }) : ""), r.failed.length > 0);
   };
-  const b1 = h("button", { type: "button", class: "small" }, t("Alle {n} angezeigten bestätigen", { n: open.length }));
-  const b2 = h("button", { type: "button", class: "small danger" }, t("Alle {n} angezeigten ablehnen", { n: open.length }));
+  const b1 = h("button", { type: "button", class: "small" }, tp(open.length, "Den 1 angezeigten bestätigen", "Alle {n} angezeigten bestätigen"));
+  const b2 = h("button", { type: "button", class: "small danger" }, tp(open.length, "Den 1 angezeigten ablehnen", "Alle {n} angezeigten ablehnen"));
   b1.addEventListener("click", () => go("confirm", b1)); b2.addEventListener("click", () => go("reject", b2));
   return h("li", { class: "bulk" }, h("div", { class: "el-bar" }, b1, b2),
+    aus ? h("div", { class: "small", text: tp(aus, "1 Vorschlag gegen die Ontologie ist ausgenommen – einzeln entscheiden (z. B. als Brücke).", "{n} Vorschläge gegen die Ontologie sind ausgenommen – einzeln entscheiden (z. B. als Brücke).") }) : null,
     h("div", { class: "muted small", text: t("Sammelaktion für die gefilterte, geladene Liste – vorher Stichproben prüfen; zurücknehmbar im Reiter Entscheidungen unter „Sammelentscheidungen“.") }));
 }
 function bulkBar(pr) {
@@ -4700,7 +5051,7 @@ function retypeButtons(type, onclick, ctx = null) {
   return Object.entries((relCfg().retype || {})[type] || {})
     .filter(([to]) => !bridges.has(to) || (ctx && ctx.bridge && fits(to)))
     .map(([to, label]) => h("button", { type: "button", class: `small${bridges.has(to) ? " bridge-btn" : ""}`,
-      title: `${relTitle(type)} → ${relTitle(to)}`, onclick: () => onclick(to) }, label));
+      title: t("{a} → {b}: ändert die Beziehungsart und bestätigt sie", { a: relTitle(type), b: relTitle(to) }), onclick: () => onclick(to) }, label));
 }
 // Sicht nach Labels (Ersatz, wenn die Ontologie keine Sichten liefert): technisch bei Labels der Schnittstelle/BPMN
 function viewByLabels(labels) { const tl = new Set(relCfg().tech_labels || []); return (labels || []).some((l) => tl.has(l)) ? "technisch" : "fachlich"; }
@@ -4712,7 +5063,7 @@ async function postRetype(payload) {
   if (n) { body.view_id = n.id; body.view_label = n.type ? null : n.label; }
   try {
     const res = await api("api/relation/retype", { method: "POST", body: JSON.stringify(body) });
-    toast(t("Beziehungsart geändert: {a} → {b}", { a: relTitle(payload.type), b: relTitle(payload.to) }));
+    toast(t("Beziehungsart geändert und bestätigt: {a} → {b}", { a: relTitle(payload.type), b: relTitle(payload.to) }));
     if (res.node && n && res.node.id === n.id) { applyNodeUpdate(res.node); renderDetail(); loadHistory(n.id); }
     return res;
   } catch (e) { toast(e.message, true); return null; }
@@ -4798,8 +5149,9 @@ function applyEinfach() {
 }
 function leerAnsicht() {
   return h("div", { class: "empty" }, h("h2", { text: t("Knoten auswählen") }),
-    h("p", {}, t("Links suchen und einen Treffer anklicken. Bearbeitbar sind nur die Felder, die in curation_config.json freigegeben sind.")),
-    h("p", { class: "muted", text: t("Strg+S speichert.") }));
+    state.config.readonly ? h("p", {}, t("Links suchen und einen Treffer anklicken."))
+      : h("p", {}, t("Links suchen und einen Treffer anklicken. Bearbeitbar sind nur die Felder, die in curation_config.json freigegeben sind.")),
+    state.config.readonly ? null : h("p", { class: "muted", text: t("Strg+S speichert.") }));
 }
 function ersteSchritte() {
   const ro = state.config.readonly;
@@ -4926,7 +5278,7 @@ function histItem(e) {
   if (e.kind === "evidence") return h("div", { class: "hist" },
     h("div", {}, h("strong", { text: e.action === "remove" ? t("Quellbeleg entfernt") : t("Quellbeleg wieder zugelassen") }), ` · ${fmtTs(e.ts)} · ${e.user}`,
       e.comment ? h("span", { class: "muted", text: ` · „${textSp(e, "comment")}“` }) : null),
-    h("div", { class: "small mono", text: `${e.type} → ${e.end}` }));
+    h("div", { class: "small mono", text: `${e.type} → ${e.end}` }), evRestoreBtn(e));
   return e.kind === "retype" ? h("div", { class: "hist" },
     h("div", {}, h("strong", { text: t("Beziehungsart geändert") }), ` · ${fmtTs(e.ts)} · ${e.user}`,
       e.comment ? h("span", { class: "muted", text: ` · „${textSp(e, "comment")}“` }) : null),
@@ -5020,6 +5372,7 @@ function renderLangSwitch() {
   sel.value = I18N.lang;
   sel.addEventListener("change", () => {
     storage("curator.lang", sel.value);
+    storage("kanonik.lang", sel.value);                 // gilt auch für Portal, Job-Steuerung und Handbuch
     location.reload();
   });
 }
@@ -5049,7 +5402,9 @@ async function pruefeGraphDomaene() {
 }
 // Quellen des Speichergraphen (curator --demo, curator/demo.py) mit verständlichem Namen statt Kürzel
 function quelleName(k) {
-  return { spezifikation: t("Spezifikation"), bpmn: "BPMN", ddd: t("Domänenmodell"), kg: t("Schnittstelle"), archimate: "ArchiMate" }[k] || k;
+  return { spezifikation: t("Spezifikation"), bpmn: "BPMN", ddd: t("Domänenmodell"), kg: t("Schnittstelle"), archimate: "ArchiMate",
+    language_links: t("Sprachverknüpfungen"), rule_anchors: t("Anbindung der Regeln"), term_links: t("Begriffe über Dokumente"),
+    term_mappings: t("Zuordnung der Begriffe"), ddd_anchors: t("Anbindung des Domänenmodells") }[k] || k;
 }
 async function init() {
   await loadLang();
@@ -5090,7 +5445,7 @@ async function init() {
   for (const l of Object.keys(state.config.labels)) $("f-type").append(h("option", { value: l, text: l }));
   const ro = state.config.search_readonly || [];
   if (ro.length) $("f-type").append(h("optgroup", { label: t("Schnittstelle und BPMN (nur lesen)") },
-    ...ro.map((l) => h("option", { value: l, text: t("{label} (nur lesen)", { label: l }) }))));
+    ...ro.map((l) => h("option", { value: l, text: l, title: t("{label} (nur lesen)", { label: l }) }))));
   for (const s of state.config.status_values || []) $("f-status").append(h("option", { value: s, text: STATUS_DE[s] || s }));
   for (const id of ["f-doc", "p-doc"]) docPicker($(id));
   if (docs().length < 2) { $("f-doc").hidden = true; $("p-doc").hidden = true; }
@@ -5123,6 +5478,7 @@ async function init() {
   if (lastSame !== null) $("p-same").value = lastSame;
   $("p-same").addEventListener("change", () => { storage("curator.same", $("p-same").value); searchProposals(); });
   for (const id of ["p-type", "p-status", "p-method", "p-doc", "p-herkunft"]) $(id).addEventListener("change", () => searchProposals());
+  propFilterEinrichten();
   $("prop-form").addEventListener("submit", (e) => { e.preventDefault(); searchProposals(); });
   $("tab-nodes").addEventListener("click", () => zuAnsicht("nodes"));
   $("tab-props").addEventListener("click", () => zuAnsicht("props"));
@@ -5446,6 +5802,17 @@ function gapGraphProzess(p) {
   const komm = () => modus === "kommunikation";
   const lueckenListe = (ks) => ks.map((k) => gapInfo(k)).filter(Boolean);
   const zeigeLuecken = (ks) => gkSetzeZeigen(detail, ...lueckenListe(ks));
+  // Lücken des ganzen Bausteins (z. B. „Schritt fehlt im BPMN“) – auch entschiedene, damit sie sich hier entscheiden
+  // bzw. ändern lassen (Befund 26.12.2026)
+  const bausteinLuecken = (b) => (b && b.baustein_luecken) || [];
+  const bausteinZeile = h("div", { class: "small gg-baustein-luecken" });
+  const bausteinZeigen = (b) => {
+    const ks = bausteinLuecken(b);
+    gkSetze(bausteinZeile, ks.length ? [h("strong", { text: t("Lücken des Bausteins: ") }),
+      ...gapVerbinde(ks.map((k) => { const x = (state.gap.luecken || []).find((y) => y.id === k);
+        return h("a", { href: "#", class: "link", title: x ? textRoh(x, "titel") : k, onclick: (e) => { e.preventDefault(); zeigeLuecken([k]); } },
+          `${k}${x && x.entscheidung && x.entscheidung !== "neu" ? ` (${GAP_DEC()[x.entscheidung] || x.entscheidung})` : ""}`); }), ", ")] : []);
+  };
   const zeigen = (id, name, art, st, ks, gegen, zu) => gkSetzeZeigen(detail, 
     h("div", {}, h("strong", { text: name }), " ", h("span", { class: "muted", text: `${art} · ${id}` })),
     h("div", {}, h("span", { class: `gg-dot gg-dot-${st}` }), GG_STATUS()[st] || st),
@@ -5523,7 +5890,7 @@ function gapGraphProzess(p) {
   };
   const ladeA = async (baustein, fokus) => {
     const b = ab.find((x) => x.baustein === baustein); if (!b) return;
-    wahl.value = baustein; aktuell = b; zahlA.replaceChildren(...(komm() ? [] : zahl(b.zahl)));
+    wahl.value = baustein; aktuell = b; zahlA.replaceChildren(...(komm() ? [] : zahl(b.zahl))); bausteinZeigen(b);
     boxA.replaceChildren(h("div", { class: "muted", text: t("lädt …") }));
     try {
       const r = await fetch(`api/bpmn_xml?${new URLSearchParams({ file: b.datei })}`);
@@ -5534,9 +5901,12 @@ function gapGraphProzess(p) {
         if (komm()) return elementKomm(id, name, art, info);
         const g = b.gegen[id], gm = (b.gegen_modell || {})[id];
         const los = g && v && g !== "@code" ? () => fokusV(gm || vModelle[0].key, g) : null;
-        zeigen(id, name, art, b.status[id] || "offen", b.luecken[id],
+        const st = b.status[id] || "offen", eigen = b.luecken[id] || [];
+        const ganz = !eigen.length && (st === "fehlt" || st === "teilweise") && art !== "Participant" ? bausteinLuecken(b) : [];
+        zeigen(id, name, art, st, eigen.length ? eigen : ganz,
           los ? { text: gm ? t("im aufgerufenen Prozess zeigen") : t("im vorhandenen BPMN zeigen"), los } : null,
-          [herkunftBox((b.herkunft || {})[id]), zuordnungBox(b, id)]);
+          [herkunftBox((b.herkunft || {})[id]), zuordnungBox(b, id),
+           ganz.length ? h("div", { class: "muted", text: t("Keine eigene Lücke an diesem Element – die Lücke gilt dem ganzen Baustein:") }) : null]);
         if (syncAn()) (los ? los() : vw && vw.fokus(null));              // Gegenstück mitführen
         aw.fokus(id, true);
       }, { komm: komm(), marke: zeigeLuecken });
@@ -5606,7 +5976,7 @@ function gapGraphProzess(p) {
       v ? quellLink({ art: "code", datei: v.datei }, t("XML ansehen ↗")) : null, zahlV),
     offenHinweis, boxV,
     h("div", { class: "gg-kopf" }, h("strong", { text: t("Aus dem Fachkonzept abgeleitet") }), wahl, zahlA),
-    boxA, detail), liste);
+    bausteinZeile, boxA, detail), liste);
   wahl.addEventListener("change", () => ladeA(wahl.value));
   wahlV.addEventListener("change", () => ladeV(wahlV.value));
   // Struktur je Baustein: Einbindung im abgeleiteten und im vorhandenen Modell, Hinweise und Lücken

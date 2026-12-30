@@ -80,7 +80,8 @@
       return { id, labels: [], label: null, type: null, title: id, titleEn: null, editable: false, subtitle: "", doc, lang }; }
     const a = n.a;
     return { id, labels: n.l, label: a.label, type: a.type, title: a.title, titleEn: a.titleEn,
-      editable: a.type != null && id != null, subtitle: a.subtitle || "", doc: a.doc, lang: a.lang };   // subtitle wie node_ref (v65.248)
+      editable: a.type != null && id != null, subtitle: a.subtitle || "", doc: a.doc, lang: a.lang,   // subtitle wie node_ref (v65.248)
+      ...((n.p || {}).metatyp ? { metatyp: n.p.metatyp } : {}) };                 // metatyp wie node_ref (v65.756)
   }
   const refOder = (id) => (G.knoten[id] ? ref(id) : null);
   function zusammenfassung(id) {

@@ -1,0 +1,1 @@
+{"id":"fre_spec:bpmn:fre-place-order","diagrams":[{"process":{"id":"fre_spec:bpmn:fre-place-order","labels":["BpmnProcess"],"label":"BpmnProcess","type":null,"title":"Place order","titleEn":null,"editable":false,"subtitle":"","doc":"fre_spec","lang":"en"},"processId":"fre-place-order","file":"fre-place-order.bpmn","prefix":"fre_spec:bpmn:","elementIds":[],"elements":[]}]}
